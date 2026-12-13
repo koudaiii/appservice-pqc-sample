@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ACTION=deploy
+source "$ROOT/script/lib/azure.sh"
+parse_args "$@"
+resolve_subscription
+
+echo "Billable dedicated lab: subscription=$SUBSCRIPTION resource-group=$RG location=$LOCATION SKU=$SKU" >&2
+exists="$("$AZ" group exists --subscription "$SUBSCRIPTION" --name "$RG" --output tsv --only-show-errors)"
+case "$exists" in
+  false)
+    "$AZ" group create --subscription "$SUBSCRIPTION" --name "$RG" --location "$LOCATION" \
+      --tags managed-by=appservice-pqc-sample --output none --only-show-errors ;;
+  true) ;;
+  *) echo "Unable to determine whether the resource group exists." >&2; exit 1 ;;
+esac
+require_owned_group >/dev/null
+
+outputs="$("$AZ" deployment group create --subscription "$SUBSCRIPTION" --resource-group "$RG" \
+  --name pqc-lab --template-file "$ROOT/infra/main.bicep" \
+  --parameters "namePrefix=$PREFIX" "location=$LOCATION" "skuName=$SKU" "allowedOrigin=$ALLOWED_ORIGIN" \
+  --query properties.outputs --output json --only-show-errors)"
+target="$(printf '%s' "$outputs" | python3 -c '
+import json, re, sys
+try:
+    outputs = json.load(sys.stdin)
+    app = outputs["appName"]["value"]
+    host = outputs["appHostName"]["value"]
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,59}", app):
+        raise ValueError()
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}[a-zA-Z0-9]", host):
+        raise ValueError()
+except (ValueError, KeyError, TypeError):
+    sys.exit("Deployment did not return a valid app name and host. No package uploaded.")
+print(app + "\t" + host)
+')"
+IFS=$'\t' read -r APP HOST <<< "$target"
+AZ="$AZ" bash "$ROOT/scripts/deploy-app.sh" --subscription "$SUBSCRIPTION" \
+  --resource-group "$RG" --app-name "$APP"
+printf 'App: https://%s\nInspector: https://%s/api/inspect\n' "$HOST" "$HOST"
+echo "Resources remain billable until you explicitly run script/cleanup."

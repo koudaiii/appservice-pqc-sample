@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+npm run test:unit
+npm run test:ui -- --project=chromium
+go -C clients/go test -race ./...
+go -C clients/go vet ./...
+unformatted="$(gofmt -l clients/go)"
+if [[ -n "$unformatted" ]]; then
+  printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
+  exit 1
+fi
+bash tests/test-verify.sh
+bash tests/test-conformance.sh
+bash tests/test-e2e.sh
+bash tests/test-deploy.sh
+python3 tests/test_pq_client.py
+for file in script/server script/test script/deploy script/cleanup script/lib/*.sh scripts/*.sh; do
+  bash -n "$file"
+done
+az bicep build --file infra/main.bicep --stdout > /dev/null

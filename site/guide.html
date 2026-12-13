@@ -17,23 +17,19 @@ node backend/server.mjs</code></pre>
 <section class="panel"><h2>専用の App Service を構築する</h2>
 <p><strong>以下は有料リソースを作成します。まだ本ラボから Azure への配置・実測はしていません。</strong> Azure CLI にログインし、対象の subscription、権限、リージョン、予算を確認してから実行してください。既存の本番アプリには配置しないでください。</p>
 <pre><code>az login
-az account show --query '{name:name,id:id}' -o table
-# 必要な場合だけ明示的に対象を選択
-az account set --subscription YOUR-SUBSCRIPTION-ID
-az group create --name rg-appsvc-pqc --location japaneast
-az deployment group create --resource-group rg-appsvc-pqc \
-  --name pqc-lab --template-file infra/main.bicep \
-  --parameters namePrefix=pqclab allowedOrigin=https://YOUR-ACCOUNT.github.io \
-  --query properties.outputs</code></pre>
+az account list --query '[].{name:name,id:id}' -o table
+./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc --location japaneast \
+  --allowed-origin https://YOUR-ACCOUNT.github.io</code></pre>
 <p>最小 TLS / SCM は既定で 1.3、HTTPS のみ、FTP 無効、E2E TLS 有効、Linux Node 22、SKU B1 です。これらはハイブリッド必須化の設定ではありません。最小 TLS 1.3 では TLS 1.2 の利用者が接続できなくなります。</p>
-<p>出力の <code>appName</code> を使用します。ZIP は <code>backend/</code> のみを含み、開発依存、証拠、静的サイトは含みません。既存アプリへの配置はアプリ内容を変更します。</p>
-<pre><code>bash scripts/deploy-app.sh --resource-group rg-appsvc-pqc --app-name YOUR-APP-NAME
-curl --fail https://YOUR-APP-HOST/healthz
+<p><code>script/deploy</code> は専用グループの作成、Bicep 適用、アプリ配置まで行い、接続 URL を表示します。ZIP は <code>backend/</code> のみを含み、開発依存、証拠、静的サイトは含みません。同じ指定で再配置できます。<code>--sku B1|S1|P0v3|P1v3</code>、<code>--name-prefix</code> を指定でき、CORS が不要なら <code>--allowed-origin</code> を省略します。</p>
+<p>スクリプトはログインや既定 subscription の変更をしません。タグ <code>managed-by=appservice-pqc-sample</code> がない既存グループは拒否し、環境情報をファイルに保存しません。事前にリージョンのクォータを確認してください。失敗時に自動削除はしないため、作成済みリソースを確認してください。</p>
+<pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
 <section class="panel"><h2>静的サイトと CORS</h2>
 <p>リポジトリの Pages 設定で GitHub Actions を選択し、<code>Publish static lab</code> を手動実行すると <code>site/</code> だけを公開します。自動 Azure 配置・自動プローブはありません。</p>
 <p><code>allowedOrigin</code> は完全一致する origin です。Pages の <code>/appservice-pqc-sample/</code> は付けません。空文字列では CORS を無効にします。ローカルサイトから Azure アプリを使う場合は <code>http://127.0.0.1:4173</code> を設定します。許可される origin は一つで、Cookie 等の資格情報は送信しません。プラットフォーム側で広い CORS 設定を重ねないでください。</p>
-<pre><code>az webapp config appsettings set --resource-group rg-appsvc-pqc \
+<pre><code>az webapp config appsettings set --subscription YOUR-SUBSCRIPTION-ID --resource-group rg-appsvc-pqc \
   --name YOUR-APP-NAME --settings ALLOWED_ORIGIN=https://YOUR-ACCOUNT.github.io</code></pre>
 <p>シミュレーターにはアプリの HTTPS origin（パスなし）を入力します。ブラウザーの失敗だけでは CORS・到達性・TLS の区別はできません。</p></section>
 <section class="panel"><h2>同じ接続の証拠を比較する</h2>
@@ -41,10 +37,10 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <pre><code>bash scripts/e2e.sh --url https://YOUR-APP-HOST --min-tls 1.3 --output-dir evidence-run</code></pre>
 <p>Go 1.25+、Python 3、ハイブリッド対応 OpenSSL 3.5+、Bash、<code>timeout</code> が必要です。origin は標準の HTTPS ポート 443 です。CLI の only / preferred / classical を各1回と OpenSSL プローブを実行し、既存出力は上書きしません。終了 0 は観測が揃ったこと、1 は不足・異常、2 は前提不足です。失敗を PQC 非対応の証明にしません。</p></section>
 <section class="panel"><h2>課金と後片付け</h2>
-<p>B1 以上の App Service プランはアプリを停止しても課金が続きます。費用はリージョンと稼働時間等に依存します。専用リソースグループの内容を確認し、不要になった場合のみ削除します。共有グループには使わないでください。スクリプトは自動削除しません。</p>
-<pre><code>az resource list --resource-group rg-appsvc-pqc -o table
-# 表示されたリソースをすべて削除してよい場合だけ
-az group delete --name rg-appsvc-pqc</code></pre>
+<p>B1 以上の App Service プランはアプリを停止しても課金が続きます。費用はリージョンと稼働時間等に依存します。<code>script/cleanup</code> は明示した subscription とグループの識別タグを確認し、グループと全リソースを表示します。グループ名を正確に入力した場合だけ、グループ全体を削除します。確認の省略はできません。</p>
+<pre><code>./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc</code></pre>
+<p>識別タグはアクセス制御ではありません。共有グループに付けたり、専用グループに他のリソースを混在させたりしないでください。従来の手動作成グループは扱いません。</p>
 <p>公開 URL を消した後は独自ドメイン等の参照も整理し、保存した証拠を公開する前に接続先・パス・ヘッダーに秘密がないか確認してください。</p></section>
 </article>
 <article data-lang="en" hidden>
@@ -58,23 +54,19 @@ node backend/server.mjs</code></pre>
 <section class="panel"><h2>Create a dedicated App Service</h2>
 <p><strong>These commands create billable resources. This lab has not yet been deployed or measured on Azure.</strong> Sign in and confirm your subscription, permissions, region, and budget. Do not deploy to an existing production app.</p>
 <pre><code>az login
-az account show --query '{name:name,id:id}' -o table
-# Select explicitly, only if needed
-az account set --subscription YOUR-SUBSCRIPTION-ID
-az group create --name rg-appsvc-pqc --location japaneast
-az deployment group create --resource-group rg-appsvc-pqc \
-  --name pqc-lab --template-file infra/main.bicep \
-  --parameters namePrefix=pqclab allowedOrigin=https://YOUR-ACCOUNT.github.io \
-  --query properties.outputs</code></pre>
+az account list --query '[].{name:name,id:id}' -o table
+./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc --location japaneast \
+  --allowed-origin https://YOUR-ACCOUNT.github.io</code></pre>
 <p>Defaults: minimum TLS / SCM 1.3, HTTPS only, FTP disabled, E2E TLS enabled, Linux Node 22, B1 SKU. These settings do not enforce hybrid key exchange. Minimum TLS 1.3 disconnects TLS 1.2 clients.</p>
-<p>Use the returned <code>appName</code>. The ZIP contains only <code>backend/</code>, not development dependencies, evidence, or the static site. Deployment changes the target application's content.</p>
-<pre><code>bash scripts/deploy-app.sh --resource-group rg-appsvc-pqc --app-name YOUR-APP-NAME
-curl --fail https://YOUR-APP-HOST/healthz
+<p><code>script/deploy</code> creates the dedicated group, applies Bicep, deploys the app, and prints its URL. The ZIP contains only <code>backend/</code>, not development dependencies, evidence, or the static site. Reuse the same arguments to redeploy. Optional flags include <code>--sku B1|S1|P0v3|P1v3</code> and <code>--name-prefix</code>; omit <code>--allowed-origin</code> to disable CORS.</p>
+<p>Scripts neither log in nor change the default subscription. Existing groups without <code>managed-by=appservice-pqc-sample</code> are refused, and environment details are not saved to files. Check regional quota beforehand. Failed operations do not automatically delete created resources; inspect what remains.</p>
+<pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
 <section class="panel"><h2>Publish the site and configure CORS</h2>
 <p>Set the repository's Pages source to GitHub Actions, then manually run <code>Publish static lab</code>. Only <code>site/</code> is published. There is no automatic Azure deployment or live probe.</p>
 <p><code>allowedOrigin</code> must exactly match the site origin, without the Pages repository path. An empty value disables CORS. For a local site calling Azure, use <code>http://127.0.0.1:4173</code>. Only one origin is allowed and credentials are omitted. Do not add broad platform-level CORS rules.</p>
-<pre><code>az webapp config appsettings set --resource-group rg-appsvc-pqc \
+<pre><code>az webapp config appsettings set --subscription YOUR-SUBSCRIPTION-ID --resource-group rg-appsvc-pqc \
   --name YOUR-APP-NAME --settings ALLOWED_ORIGIN=https://YOUR-ACCOUNT.github.io</code></pre>
 <p>Enter the app's HTTPS origin without a path in the simulator. A browser failure cannot distinguish CORS, connectivity, or TLS problems.</p></section>
 <section class="panel"><h2>Compare same-connection evidence</h2>
@@ -82,9 +74,9 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <pre><code>bash scripts/e2e.sh --url https://YOUR-APP-HOST --min-tls 1.3 --output-dir evidence-run</code></pre>
 <p>Requires Go 1.25+, Python 3, hybrid-capable OpenSSL 3.5+, Bash, and <code>timeout</code>. Use the standard HTTPS port 443. It runs only / preferred / classical once each, plus OpenSSL probes, without overwriting existing output. Exit 0 means observations completed; 1 means incomplete observations or errors; 2 means prerequisites are missing. Failure alone does not establish PQC unavailability.</p></section>
 <section class="panel"><h2>Billing and cleanup</h2>
-<p>An App Service plan at B1 or above continues billing when the app is stopped. Cost depends on region, time, and other factors. Inspect the dedicated resource group and delete it only when every listed resource may be removed. Never apply this to a shared group. Scripts do not delete resources automatically.</p>
-<pre><code>az resource list --resource-group rg-appsvc-pqc -o table
-# Only when ALL listed resources may be deleted
-az group delete --name rg-appsvc-pqc</code></pre>
+<p>An App Service plan at B1 or above continues billing when the app is stopped. Cost depends on region, time, and other factors. <code>script/cleanup</code> checks the explicit subscription and group tag, then displays the group and all resources. It deletes the entire group only after you type its exact name. Confirmation cannot be skipped.</p>
+<pre><code>./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc</code></pre>
+<p>The identifying tag is not access control. Never add it to a shared group or mix other resources into a dedicated group. Older manually created groups are not managed by this script.</p>
 <p>Remove stale custom-domain references after deleting public endpoints. Review target URLs, paths, and headers for sensitive values before sharing any evidence.</p></section>
 </article></main><footer data-i18n="footer"></footer></body></html>
