@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ACTION=cleanup
+source "$ROOT/script/lib/azure.sh"
+parse_args "$@"
+resolve_subscription
+
+printf 'Subscription: %s\nResource group: %s\n' "$SUBSCRIPTION" "$RG"
+require_owned_group
+"$AZ" resource list --subscription "$SUBSCRIPTION" --resource-group "$RG" --output table --only-show-errors
+printf 'ALL resources in this group will be deleted. Type %s to confirm: ' "$RG" >&2
+if ! IFS= read -r confirmation || [[ "$confirmation" != "$RG" ]]; then
+  echo "Cancelled; no resources deleted." >&2
+  exit 1
+fi
+"$AZ" group delete --subscription "$SUBSCRIPTION" --name "$RG" --yes --only-show-errors
+echo "Deleted dedicated resource group: $RG"

@@ -68,6 +68,22 @@ Checking TLS 1.3 minimum rejection requires a received `protocol_version` alert;
 
 The [build guide](site/guide.html?lang=en) covers Azure CLI, Bicep, backend-only ZIP deployment, CORS, billing, and cleanup. Use a dedicated demo app: ZIP deployment changes existing application content. `allowedOrigin` is an origin such as `https://YOUR-ACCOUNT.github.io`, without the repository path.
 
+After `az login`, explicitly select the target to create or redeploy a dedicated environment. **These commands create billable resources at B1 or above.** Check regional quota and budget first.
+
+```bash
+./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc --location japaneast \
+  --allowed-origin http://127.0.0.1:4173
+
+# Lists ALL group resources; deletion requires typing the exact group name
+./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc
+```
+
+`deploy` applies Bicep, uploads the backend ZIP, and prints the connection URL. Defaults are minimum app / SCM TLS 1.3 and B1. Options include `--sku B1|S1|P0v3|P1v3` and `--name-prefix`. Reuse the same arguments when redeploying an environment. Omit `--allowed-origin` to disable CORS.
+
+Neither script changes the default subscription. Created groups carry `managed-by=appservice-pqc-sample`; existing unmarked groups cannot be changed or deleted. This tag identifies a dedicated group; it is not access control. Do not mix in other resources: `cleanup` deletes the entire group. Failures do not trigger automatic deletion, and stopping the app does not stop plan billing. Older manually created environments are not managed by these scripts. Environment details are not saved to files.
+
 CI needs no Azure access. The manually triggered Pages workflow publishes only `site/`, not the app or live evidence. Set the repository's Pages source to GitHub Actions before running it.
 
 ## Components and development
@@ -77,6 +93,7 @@ CI needs no Azure access. The manually triggered Pages workflow publishes only `
 | `site/` | Bilingual simulator, explanations, and topology diagrams |
 | `backend/` | GET / HEAD HTML and JSON responses, `/healthz`, restricted CORS |
 | `clients/go/` | Same-connection TLS and application evidence |
+| `script/` | Repeated-work entry points: `server`, `test`, `deploy`, `cleanup` |
 | `scripts/` | Deployment, evidence collection, OpenSSL probes, local conformance |
 | `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for simulator evidence v1 |
 | `docs/` | [Detailed design](docs/design.md), [evidence schema](docs/contracts/evidence-v1.schema.json), approved spec and plan |
@@ -84,16 +101,10 @@ CI needs no Azure access. The manually triggered Pages workflow publishes only `
 ```bash
 npm ci
 npx playwright install chromium
-npm run test:unit
-npm run test:ui -- --project=chromium
-go -C clients/go test -race ./...
-go -C clients/go vet ./...
-bash tests/test-verify.sh
-bash tests/test-conformance.sh
-bash tests/test-e2e.sh
-bash tests/test-deploy.sh
-python3 tests/test_pq_client.py
+./script/test
 ```
+
+`script/test` runs all CI checks and stops on error, without automatically installing dependencies. It requires Node.js / npm, Python, Go, OpenSSL 3.5+, `timeout`, Azure CLI, and Bicep. Azure CLI is used only for local template compilation; no login or Azure resource access is needed. All `script/` entry points resolve paths independently of the working directory.
 
 Ubuntu is the reference shell-test environment (`timeout` and some `/proc` checks). Local TLS controls verify hybrid success and rejection of classical / TLS 1.2 endpoints without Azure.
 

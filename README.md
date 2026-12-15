@@ -68,6 +68,22 @@ bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
 
 [構築ガイド](site/guide.html)に Azure CLI、Bicep、アプリ ZIP 配置、CORS、課金と後片付けを記載しています。既存アプリへの ZIP 配置は内容を変更するため、専用のデモアプリを使用してください。`allowedOrigin` はサイト URL ではなく origin（例 `https://YOUR-ACCOUNT.github.io`）です。
 
+`az login` 済みを前提に、対象を明示して専用環境を作成・再配置します。**B1 以上の有料リソースを作成します。** リージョンのクォータと予算を先に確認してください。
+
+```bash
+./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc --location japaneast \
+  --allowed-origin http://127.0.0.1:4173
+
+# グループ内の全リソースを表示し、グループ名を入力した場合だけ削除
+./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc
+```
+
+`deploy` は Bicep 適用と backend の ZIP 配置を行い、接続 URL を表示します。最小 TLS / SCM 1.3、B1 が既定です。`--sku B1|S1|P0v3|P1v3` と `--name-prefix` を変更できます。同じ環境への再配置には同じ指定を使ってください。CORS を無効にする場合は `--allowed-origin` を省略します。
+
+両スクリプトは既定 subscription を変更しません。作成したグループに `managed-by=appservice-pqc-sample` を付け、タグのない既存グループは変更・削除しません。タグは専用グループの識別用であり、アクセス制御ではありません。他のリソースを混在させないでください。`cleanup` はグループ全体を削除します。失敗時の自動削除はなく、アプリを停止してもプランの課金は続きます。従来の手動作成環境はこのスクリプトでは管理しません。環境情報はファイルに保存しません。
+
 CI は Azure 接続なしで動きます。Pages ワークフローは手動起動で `site/` だけを公開し、アプリや実測データは公開しません。リポジトリの Pages 設定を GitHub Actions にしてから実行します。
 
 ## 構成と開発
@@ -77,6 +93,7 @@ CI は Azure 接続なしで動きます。Pages ワークフローは手動起�
 | `site/` | 日本語・英語の静的シミュレーター、解説と構成図 |
 | `backend/` | GET / HEAD の HTML・JSON 応答、`/healthz`、限定的な CORS |
 | `clients/go/` | 同一接続の TLS とアプリ応答を記録する CLI |
+| `script/` | 繰り返し作業の入口：`server`、`test`、`deploy`、`cleanup` |
 | `scripts/` | 配置、証拠採取、OpenSSL プローブ、ローカル適合テスト |
 | `clients/python/` | 既存の補助クライアント。Python 3.15+ / OpenSSL 3.5+ が必要。シミュレーター用 v1 証拠は Go を使用 |
 | `docs/` | [詳細設計](docs/design.md)、[証拠のスキーマ](docs/contracts/evidence-v1.schema.json)、承認済み設計・計画 |
@@ -84,16 +101,10 @@ CI は Azure 接続なしで動きます。Pages ワークフローは手動起�
 ```bash
 npm ci
 npx playwright install chromium
-npm run test:unit
-npm run test:ui -- --project=chromium
-go -C clients/go test -race ./...
-go -C clients/go vet ./...
-bash tests/test-verify.sh
-bash tests/test-conformance.sh
-bash tests/test-e2e.sh
-bash tests/test-deploy.sh
-python3 tests/test_pq_client.py
+./script/test
 ```
+
+`script/test` は CI と同じ全チェックを実行し、エラーで停止します。依存パッケージは自動インストールしません。Node.js / npm、Python、Go、OpenSSL 3.5+、`timeout`、Azure CLI と Bicep が必要です。Azure CLI はテンプレートのローカルコンパイルにのみ使用し、ログインや Azure リソースへの接続は不要です。各 `script/` コマンドは作業ディレクトリに依存しません。
 
 Bash 系の基準環境は Ubuntu（`timeout`、一部 `/proc` を使用）。ローカル TLS 適合テストは Azure なしで hybrid / classical / TLS 1.2 のサーバーに接続し、陽性対照を含めて fail-closed を確認します。
 
