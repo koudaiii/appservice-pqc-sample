@@ -91,7 +91,16 @@ const copy = {
   notMeasured: ["図は仕様上の対応範囲です。Azure の実測結果ではありません。", "The diagram describes documented scope, not an Azure measurement."],
 };
 
-export const currentLanguage = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ja";
+function selectLanguage() {
+  const requested = typeof location !== "undefined" ? new URLSearchParams(location.search).get("lang") : null;
+  if (requested === "ja" || requested === "en") return requested;
+  const preferences = typeof navigator === "undefined" ? []
+    : navigator.languages?.length ? navigator.languages : [navigator.language];
+  return preferences.map(language => language.toLowerCase().split("-")[0])
+    .find(language => language === "ja" || language === "en") ?? "en";
+}
+
+export const currentLanguage = selectLanguage();
 export function translate(lang, key) { return copy[key]?.[lang === "en" ? 1 : 0] ?? key; }
 export function scenarioLabel(lang, scenarioId) { return translate(lang, scenarioId); }
 
