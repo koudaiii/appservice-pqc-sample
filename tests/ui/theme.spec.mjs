@@ -1,0 +1,36 @@
+import { test, expect } from "@playwright/test";
+
+for (const width of [390, 1440]) {
+  test(`shared blog theme remains readable across pages at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    for (const lang of ["ja", "en"]) {
+      for (const path of ["index", "simulator", "guide", "scope", "faq"]) {
+        await page.goto(`/${path}.html?lang=${lang}`);
+        const heading = page.locator("h1:visible");
+        await expect(heading).toBeVisible();
+        await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 248, 243)");
+        await expect(heading).toHaveCSS("font-family", /Georgia/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await expect(page.locator("#language-toggle")).toBeInViewport();
+      }
+    }
+  });
+}
+
+test("the themed verification form stays keyboard-operable on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/simulator.html?lang=en");
+  await page.locator("#target").focus();
+  await expect(page.locator("#target")).toHaveCSS("outline-style", "solid");
+  await page.keyboard.type("https://example.azurewebsites.net");
+  await page.locator("#mode").selectOption("only");
+  await expect(page.locator("#command")).toContainText("-mode 'only'");
+  const topic = page.locator("#topics button").first();
+  await topic.focus();
+  await page.keyboard.press("Enter");
+  await expect(topic).toHaveAttribute("aria-pressed", "true");
+  await expect(topic).toHaveCSS("border-radius", "1000px");
+  expect(await page.locator("#target").evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
