@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 
 const classical = JSON.parse(await readFile(new URL("../fixtures/evidence/synthetic-classical.json", import.meta.url), "utf8"));
 const upload = (page, value) => page.locator("#evidence-file").setInputFiles({
@@ -13,44 +12,52 @@ async function open(page, lang = "ja") {
 }
 
 for (const lang of ["ja", "en"]) {
-  test(`question labels and topology follow selections (${lang})`, async ({ page }) => {
+  test(`verification method explains CLI steps and observation limits (${lang})`, async ({ page }) => {
     await open(page, lang);
-    await expect(page.locator('[data-scenario="tls13-does-not-require-pqc"]'))
-      .toHaveText(lang === "ja" ? "TLS 1.3 で PQC を必須化できるか" : "Does TLS 1.3 require PQC?");
-    await expect(page.locator("#topology")).toContainText("X25519");
+    await expect(page.locator("h1")).toHaveText(lang === "ja" ? "PQC の検証方法" : "How to verify PQC");
+    await expect(page.locator("#method-note")).toContainText(lang === "ja" ? "CLI" : "CLI");
+    await expect(page.locator("#conditions-title")).toHaveText(lang === "ja"
+      ? "1. 検証条件を揃える" : "1. Match the verification conditions");
+    await expect(page.locator("#cli-title")).toHaveText(lang === "ja"
+      ? "2. CLI で 1 接続ずつ記録する" : "2. Record one connection at a time with the CLI");
+    await expect(page.locator("#import-title")).toHaveText(lang === "ja"
+      ? "3. 証拠を読み込み、期待結果と照合する" : "3. Import evidence and compare with expectations");
+    await expect(page.locator("#send")).toHaveCount(0);
+    await expect(page.locator("#browser-response")).toHaveCount(0);
+    await expect(page.locator("#command")).toContainText("-mode 'classical'");
+    await expect(page.locator("#command")).toContainText("https://demo.example/api/inspect?scenario=tls13-does-not-require-pqc");
+    await expect(page.locator("#command")).toContainText("-declared-min-tls '1.3'");
     await page.locator("#mode").selectOption("only");
     await page.locator("#frontend").selectOption("available");
     await expect(page.locator("#topology")).toContainText("X25519MLKEM768");
+    await expect(page.locator("#command")).toContainText("-mode 'only'");
     await page.locator('[data-scenario="worker-boundary"]').click();
     await expect(page.locator("#prediction")).toContainText(lang === "ja" ? "観測不能" : "Unobservable");
     await expect(page.locator("#topology")).toContainText(lang === "ja" ? "別の接続" : "Separate connection");
-    await expect(page.locator("#topology")).toContainText(lang === "ja" ? "観測不能" : "Unobservable");
-    await expect(page.locator("#command")).not.toContainText("go run");
+    await expect(page.locator("#command")).not.toContainText("go -C");
+    await expect(page.locator("#command")).toContainText(lang === "ja" ? "観測不能" : "Unobservable");
   });
 }
 
-test("one request shows application response without claiming browser TLS evidence", async ({ page }) => {
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  let requests = 0;
-  await page.route("https://demo.example/**", async route => {
-    requests++;
-    expect(route.request().headers()["x-demo-marker"]).toBe("pqc-demo");
-    await gate;
-    await route.fulfill({ contentType: "application/json", headers: {"access-control-allow-origin": "*"},
-      body: JSON.stringify(classical.http.inspection) });
+test("preparing checks and importing evidence never sends target requests", async ({ page }) => {
+  const requests = [];
+  await page.route("https://demo.example/**", route => {
+    requests.push(route.request().url());
+    return route.abort();
   });
   await open(page);
-  await page.locator("#send").click();
-  await expect(page.locator("#send")).toBeDisabled();
-  release();
-  await expect(page.locator("#browser-response")).toContainText(classical.http.inspection.requestId);
-  await expect(page.locator("#browser-context")).toContainText("https://demo.example");
-  await expect(page.locator("#browser-note")).toContainText("鍵交換");
-  expect(requests).toBe(1);
+  await page.locator("#mode").selectOption("preferred");
+  await page.locator("#minimum").selectOption("1.2");
+  await page.locator('[data-scenario="compatible-client"]').click();
+  await page.locator('[data-scenario="tls13-does-not-require-pqc"]').click();
+  await page.locator("#minimum").selectOption("1.3");
+  await upload(page, classical);
+  await expect(page.locator("#comparison")).toContainText("一致");
+  await expect(page.locator("#send")).toHaveCount(0);
+  expect(requests).toEqual([]);
 });
 
-test("evidence import is local, safely rendered and remains separate from browser response", async ({ page }) => {
+test("evidence import stays local, safely rendered, and tied to selected conditions", async ({ page }) => {
   await open(page);
   let networkRequests = 0;
   page.on("request", () => networkRequests++);
@@ -60,7 +67,6 @@ test("evidence import is local, safely rendered and remains separate from browse
   await expect(page.locator("#comparison")).toContainText("一致");
   await expect(page.locator("#evidence-context")).toContainText("架空");
   await expect(page.locator("#evidence-response")).toContainText("<img");
-  await expect(page.locator("#browser-response")).not.toContainText(evidence.http.inspection.requestId);
   expect(await page.evaluate(() => globalThis.pwned)).toBeUndefined();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   expect(networkRequests).toBe(0);
@@ -79,49 +85,13 @@ test("invalid or oversized evidence cannot retain a previous successful verdict"
   await expect(page.locator("#comparison")).toContainText("形式");
 });
 
-test("unsupported origins do not generate executable requests", async ({ page }) => {
+test("unsupported origins do not generate executable CLI commands", async ({ page }) => {
   await open(page);
   for (const target of ["http://demo.example", "https://user:secret@demo.example", "https://demo.example/?token=x"]) {
     await page.locator("#target").fill(target);
-    await expect(page.locator("#send")).toBeDisabled();
-    await expect(page.locator("#command")).not.toContainText("go run");
+    await expect(page.locator("#command")).not.toContainText("go -C");
+    await expect(page.locator("#target-error")).not.toBeEmpty();
   }
-});
-
-test("fetch failure stays an undetermined connectivity error", async ({ page }) => {
-  await page.route("https://demo.example/**", route => route.abort());
-  await open(page, "en");
-  await page.locator("#send").click();
-  await expect(page.locator("#browser-response")).toContainText("cannot determine");
-  await expect(page.locator("#send")).toBeEnabled();
-});
-
-test("browser requests never follow a redirect to another inspector", async ({ page }) => {
-  let redirectedRequests = 0;
-  let originalRequests = 0;
-  const cors = {"access-control-allow-origin": "*", "access-control-allow-methods": "GET",
-    "access-control-allow-headers": "x-demo-marker"};
-  const server = createServer((request, response) => {
-    response.writeHead(request.method === "OPTIONS" ? 204 : 200, {...cors, "content-type": "application/json"});
-    if (request.method !== "OPTIONS") redirectedRequests++;
-    response.end(request.method === "OPTIONS" ? undefined : JSON.stringify(classical.http.inspection));
-  });
-
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  try {
-    await page.route("https://demo.example/**", route => {
-      if (route.request().method() === "OPTIONS") return route.fulfill({status: 204, headers: cors});
-      originalRequests++;
-      return route.fulfill({status: 302, headers: {...cors, location: `http://127.0.0.1:${server.address().port}/api/inspect`}});
-    });
-    await open(page, "en");
-    await page.locator("#send").click();
-    await expect(page.locator("#send")).toBeEnabled();
-    expect(originalRequests).toBe(1);
-    expect(redirectedRequests).toBe(0);
-    await expect(page.locator("#browser-response")).toContainText("cannot determine");
-    await expect(page.locator("#browser-response")).not.toContainText(classical.http.inspection.requestId);
-  } finally { await new Promise(resolve => server.close(resolve)); }
 });
 
 test("offline topology preserves an unknown E2E setting", async ({ page }) => {

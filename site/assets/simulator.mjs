@@ -1,5 +1,5 @@
 import { predict, scenarioIds } from "./scenarios.mjs";
-import { compareEvidence, parseEvidence, validateInspection } from "./evidence.mjs";
+import { compareEvidence, parseEvidence } from "./evidence.mjs";
 import { currentLanguage as lang, translate, scenarioLabel } from "./i18n.mjs";
 import { renderTopology } from "./diagram.mjs";
 
@@ -7,7 +7,6 @@ const t = key => translate(lang, key);
 const $ = id => document.getElementById(id);
 let scenarioId = "tls13-does-not-require-pqc";
 let imported = null;
-let busy = false;
 let importEpoch = 0;
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -45,8 +44,6 @@ function update() {
   $("rationale").textContent = t(prediction.rationaleKey);
   $("hypothesis").textContent = t(`hypothesis.${scenarioId}`);
   renderTopology($("topology"), model, lang);
-  $("send").disabled = busy || !context;
-  $("send").textContent = t(busy ? "sending" : "send");
   $("target-error").textContent = !context && $("target").value ? t("invalidTarget") : "";
   $("command").textContent = !context ? t("invalidTarget") : scenarioId === "worker-boundary" ? t("workerUnobservable")
     : `go -C clients/go run . -url ${quote(context.targetUrl)} -mode ${quote(context.clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(context.minimumTLS)} \\\n  -marker 'pqc-demo' -output evidence.json`;
@@ -68,52 +65,6 @@ for (const id of scenarioIds) {
 }
 for (const id of ["target", "mode", "minimum", "frontend", "e2e"]) $(id).addEventListener("input", update);
 
-async function responseText(response) {
-  if (!response.ok || !response.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
-    throw new Error(t("responseError"));
-  }
-  const reader = response.body.getReader();
-  const chunks = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 65536) throw new Error(t("responseError"));
-      chunks.push(value);
-    }
-  } finally { await reader.cancel(); }
-  const joined = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
-  return new TextDecoder().decode(joined);
-}
-$("send").addEventListener("click", async () => {
-  if (busy) return;
-  let context;
-  try { context = conditions(); } catch { return; }
-  busy = true;
-  update();
-  $("browser-context").textContent = `${new Date().toISOString()} · ${context.targetUrl}`;
-  $("browser-response").textContent = t("sending");
-  try {
-    let response;
-    try {
-      response = await fetch(context.targetUrl, {credentials: "omit", cache: "no-store", redirect: "error",
-        headers: {"X-Demo-Marker": "pqc-demo"}, signal: AbortSignal.timeout(15000)});
-    } catch { throw new Error(t("fetchError")); }
-    let inspection;
-    try { inspection = validateInspection(JSON.parse(await responseText(response))); }
-    catch { throw new Error(t("responseError")); }
-    $("browser-response").textContent = JSON.stringify(inspection, null, 2);
-  } catch (error) {
-    $("browser-response").textContent = error.message;
-  } finally {
-    busy = false;
-    update();
-  }
-});
 $("evidence-file").addEventListener("change", async event => {
   const epoch = ++importEpoch;
   imported = null;

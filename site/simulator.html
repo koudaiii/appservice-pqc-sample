@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>App Service PQC Simulator</title>
+  <title>App Service PQC Verification Method</title>
   <link rel="stylesheet" href="assets/styles.css">
   <script type="module" src="assets/simulator.mjs"></script>
 </head>
@@ -14,8 +14,18 @@
   <a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=en">English</a></nav></header>
 <main>
   <div class="eyebrow">APP SERVICE DIRECT · DESIGN LAB</div>
-  <h1 data-i18n="hero"></h1><p class="lead" data-i18n="intro"></p>
+  <h1 data-i18n="methodTitle"></h1><p class="lead" data-i18n="methodIntro"></p>
+  <p id="method-note" class="note" data-i18n="methodNote"></p>
+  <section class="panel" aria-labelledby="boundary-title">
+    <h2 id="boundary-title" data-i18n="boundaryTitle"></h2>
+    <figure><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker">
+      <figcaption data-i18n="notMeasured"></figcaption></figure>
+    <p data-i18n="workerUnobservable"></p>
+  </section>
   <section class="panel" aria-labelledby="topics-title">
+    <h2 id="conditions-title" data-i18n="conditionsTitle"></h2>
+    <label for="target" data-i18n="targetLabel"></label><input id="target" type="url" placeholder="https://your-app.azurewebsites.net" autocomplete="off" aria-describedby="target-help target-error">
+    <p class="muted" id="target-help" data-i18n="targetHelp"></p><p id="target-error" class="error"></p>
     <h2 id="topics-title" data-i18n="choose"></h2><div class="topics" id="topics"></div>
     <p><strong data-i18n="hypothesis"></strong>：<span id="hypothesis"></span></p>
     <div class="controls">
@@ -33,26 +43,23 @@
     </div><p class="note" data-i18n="modelNote"></p>
   </section>
   <section class="panel" aria-labelledby="diagram-title">
-    <h2 id="diagram-title" data-i18n="diagramTitle"></h2><p class="muted" data-i18n="diagramPrediction"></p>
+    <h2 id="diagram-title" data-i18n="expectedTitle"></h2><p class="muted" data-i18n="diagramPrediction"></p>
     <div id="topology"></div><div aria-live="polite"><span id="prediction" class="badge"></span><p id="rationale"></p></div>
   </section>
-  <div class="split">
-    <section class="panel" aria-labelledby="app-title">
-      <h2 id="app-title" data-i18n="applicationTitle"></h2>
-      <label for="target" data-i18n="targetLabel"></label><input id="target" type="url" placeholder="https://your-app.azurewebsites.net" autocomplete="off" aria-describedby="target-help target-error">
-      <p class="muted" id="target-help" data-i18n="targetHelp"></p><p id="target-error" class="error"></p>
-      <button class="primary" type="button" id="send" disabled data-i18n="send"></button>
-      <p id="browser-note" class="note" data-i18n="browserNote"></p><p id="browser-context" class="context"></p>
-      <pre id="browser-response" aria-live="polite" data-i18n="browserEmpty"></pre>
-    </section>
-    <section class="panel" aria-labelledby="cli-title">
-      <h2 id="cli-title" data-i18n="cliTitle"></h2><p class="muted" data-i18n="cliHelp"></p><pre id="command"></pre>
+  <section class="panel" aria-labelledby="cli-title">
+      <h2 id="cli-title" data-i18n="recordTitle"></h2>
+      <p data-i18n="recordHelp"></p><p class="muted" data-i18n="cliHelp"></p><pre id="command"></pre>
+      <ul><li data-i18n="checkTLS"></li><li data-i18n="checkHTTP"></li><li data-i18n="checkControls"></li></ul>
+      <p class="note" data-i18n="observationIncomplete"></p>
+      <a href="guide.html" data-local-link data-i18n="guide"></a>
+  </section>
+  <section class="panel" aria-labelledby="import-title">
+      <h2 id="import-title" data-i18n="compareTitle"></h2>
       <label for="evidence-file" data-i18n="importLabel"></label><input id="evidence-file" type="file" accept=".json,application/json" aria-describedby="import-help">
       <p id="import-help" class="note" data-i18n="importHelp"></p>
       <div aria-live="polite"><span id="comparison" class="badge" data-i18n="noEvidence"></span><p id="comparison-detail"></p></div>
       <p id="evidence-context" class="context"></p><pre id="evidence-response"></pre>
-    </section>
-  </div>
+  </section>
   <section class="panel"><h2 data-i18n="conclusionTitle"></h2><p data-i18n="limitations"></p>
     <a href="scope.html" data-local-link data-i18n="scope"></a> · <a href="faq.html" data-local-link data-i18n="faq"></a></section>
 </main>

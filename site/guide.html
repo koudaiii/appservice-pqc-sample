@@ -12,28 +12,25 @@
 <p>起動に npm パッケージや社内 registry は不要です。開発用のブラウザーテストだけ Playwright を使います。<code>npm ci</code> は個人の <code>~/.npmrc</code> 等に従い、未設定なら公開 registry を参照します。lockfile は取得先 URL を記録しません。Bash 手順の基準は Ubuntu。macOS は GNU <code>timeout</code> 等を別途用意し、Windows は WSL2 / Linux を使用します。全 OS の実証ではありません。</p>
 <pre><code>./script/server
 node backend/server.mjs</code></pre>
-<p><code>http://127.0.0.1:4173/</code> で予測を操作し、<code>http://127.0.0.1:8080/api/inspect?marker=pqc-demo</code> で応答を見ます。ローカル HTTP は応答形式の確認だけです。シミュレーターからの送信と CLI は HTTPS が必要です。TLS の強制は Go のローカル TLS テストで確認します。</p>
+<p><code>http://127.0.0.1:4173/</code> から検証方法ページを開き、条件と CLI コマンドを準備します。ページは接続先への通信を行いません。<code>http://127.0.0.1:8080/api/inspect?marker=pqc-demo</code> は応答形式の確認専用です。実接続の検証には HTTPS と CLI を使います。TLS の強制は Go のローカル TLS テストで確認します。</p>
 <pre><code>go -C clients/go test -race ./...</code></pre></section>
 <section class="panel"><h2>専用の App Service を構築する</h2>
 <p><strong>以下は有料リソースを作成します。まだ本ラボから Azure への配置・実測はしていません。</strong> Azure CLI にログインし、対象の subscription、権限、リージョン、予算を確認してから実行してください。既存の本番アプリには配置しないでください。</p>
 <pre><code>az login
 az account list --query '[].{name:name,id:id}' -o table
 ./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
-  --resource-group rg-appsvc-pqc --location japaneast \
-  --allowed-origin https://YOUR-ACCOUNT.github.io</code></pre>
+  --resource-group rg-appsvc-pqc --location japaneast</code></pre>
 <p>最小 TLS / SCM は既定で 1.3、HTTPS のみ、FTP 無効、E2E TLS 有効、Linux Node 22、SKU B1 です。これらはハイブリッド必須化の設定ではありません。最小 TLS 1.3 では TLS 1.2 の利用者が接続できなくなります。</p>
 <p><code>script/deploy</code> は専用グループの作成、Bicep 適用、アプリ配置まで行い、接続 URL を表示します。ZIP は <code>backend/</code> のみを含み、開発依存、証拠、静的サイトは含みません。同じ指定で再配置できます。<code>--sku B1|S1|P0v3|P1v3</code>、<code>--name-prefix</code> を指定でき、CORS が不要なら <code>--allowed-origin</code> を省略します。</p>
 <p>スクリプトはログインや既定 subscription の変更をしません。タグ <code>managed-by=appservice-pqc-sample</code> がない既存グループは拒否し、環境情報をファイルに保存しません。事前にリージョンのクォータを確認してください。失敗時に自動削除はしないため、作成済みリソースを確認してください。</p>
 <pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
-<section class="panel"><h2>静的サイトと CORS</h2>
+<section class="panel"><h2>検証方法ページの公開</h2>
 <p>リポジトリの Pages 設定で GitHub Actions を選択し、<code>Publish static lab</code> を手動実行すると <code>site/</code> だけを公開します。自動 Azure 配置・自動プローブはありません。</p>
-<p><code>allowedOrigin</code> は完全一致する origin です。Pages の <code>/appservice-pqc-sample/</code> は付けません。空文字列では CORS を無効にします。ローカルサイトから Azure アプリを使う場合は <code>http://127.0.0.1:4173</code> を設定します。許可される origin は一つで、Cookie 等の資格情報は送信しません。プラットフォーム側で広い CORS 設定を重ねないでください。</p>
-<pre><code>az webapp config appsettings set --subscription YOUR-SUBSCRIPTION-ID --resource-group rg-appsvc-pqc \
-  --name YOUR-APP-NAME --settings ALLOWED_ORIGIN=https://YOUR-ACCOUNT.github.io</code></pre>
-<p>シミュレーターにはアプリの HTTPS origin（パスなし）を入力します。ブラウザーの失敗だけでは CORS・到達性・TLS の区別はできません。</p></section>
+<p>ページは接続先への送信を行わず、証拠 JSON もブラウザー内で処理します。CLI の接続にも CORS は不要なので、<code>allowedOrigin</code> は省略できます。別のブラウザーアプリで観測用 API を使う場合に限り、許可する origin を明示的に設定してください。</p>
+<p>検証方法ページにはアプリの HTTPS origin（パスなし）を入力し、生成したコマンドを手元で実行します。</p></section>
 <section class="panel"><h2>同じ接続の証拠を比較する</h2>
-<p>所有または許可を得た接続先だけを使います。シミュレーターが生成する Go コマンドを実行し、新しい JSON ファイルを読み込んでください。TLS 観測とアプリ UUID は同一 CLI 接続に由来します。ブラウザーの UUID とは別です。証拠はローカル処理され、編集可能な利用者提供データとして扱います。</p>
+<p>所有または許可を得た接続先だけを使います。検証方法ページが生成する Go コマンドを手元で実行し、新しい JSON ファイルを読み込んでください。TLS 観測とアプリ UUID は同一 CLI 接続に由来します。証拠はローカル処理され、編集可能な利用者提供データとして扱います。</p>
 <pre><code>bash scripts/e2e.sh --url https://YOUR-APP-HOST --min-tls 1.3 --output-dir evidence-run</code></pre>
 <p>Go 1.25+、Python 3、ハイブリッド対応 OpenSSL 3.5+、Bash、<code>timeout</code> が必要です。origin は標準の HTTPS ポート 443 です。CLI の only / preferred / classical を各1回と OpenSSL プローブを実行し、既存出力は上書きしません。終了 0 は観測が揃ったこと、1 は不足・異常、2 は前提不足です。失敗を PQC 非対応の証明にしません。</p></section>
 <section class="panel"><h2>課金と後片付け</h2>
@@ -49,28 +46,25 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <p>No npm packages or corporate registry are needed to run the app or site. Only development browser tests use Playwright. <code>npm ci</code> respects settings such as your <code>~/.npmrc</code>, defaulting to the public registry without an override; the lockfile omits download URLs. Ubuntu is the reference Bash environment. macOS needs prerequisites such as GNU <code>timeout</code>; use WSL2 / Linux for Bash steps on Windows. Not every OS has been verified.</p>
 <pre><code>./script/server
 node backend/server.mjs</code></pre>
-<p>Explore predictions at <code>http://127.0.0.1:4173/</code> and responses at <code>http://127.0.0.1:8080/api/inspect?marker=pqc-demo</code>. Local HTTP only checks response behavior. Simulator requests and the CLI require HTTPS. Local Go TLS tests check client enforcement without Azure:</p>
+<p>Open the verification page from <code>http://127.0.0.1:4173/</code> to prepare conditions and CLI commands. It sends no requests to your target. <code>http://127.0.0.1:8080/api/inspect?marker=pqc-demo</code> only checks local response behavior. Real connection checks use HTTPS and the CLI. Local Go TLS tests check client enforcement without Azure:</p>
 <pre><code>go -C clients/go test -race ./...</code></pre></section>
 <section class="panel"><h2>Create a dedicated App Service</h2>
 <p><strong>These commands create billable resources. This lab has not yet been deployed or measured on Azure.</strong> Sign in and confirm your subscription, permissions, region, and budget. Do not deploy to an existing production app.</p>
 <pre><code>az login
 az account list --query '[].{name:name,id:id}' -o table
 ./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
-  --resource-group rg-appsvc-pqc --location japaneast \
-  --allowed-origin https://YOUR-ACCOUNT.github.io</code></pre>
+  --resource-group rg-appsvc-pqc --location japaneast</code></pre>
 <p>Defaults: minimum TLS / SCM 1.3, HTTPS only, FTP disabled, E2E TLS enabled, Linux Node 22, B1 SKU. These settings do not enforce hybrid key exchange. Minimum TLS 1.3 disconnects TLS 1.2 clients.</p>
 <p><code>script/deploy</code> creates the dedicated group, applies Bicep, deploys the app, and prints its URL. The ZIP contains only <code>backend/</code>, not development dependencies, evidence, or the static site. Reuse the same arguments to redeploy. Optional flags include <code>--sku B1|S1|P0v3|P1v3</code> and <code>--name-prefix</code>; omit <code>--allowed-origin</code> to disable CORS.</p>
 <p>Scripts neither log in nor change the default subscription. Existing groups without <code>managed-by=appservice-pqc-sample</code> are refused, and environment details are not saved to files. Check regional quota beforehand. Failed operations do not automatically delete created resources; inspect what remains.</p>
 <pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
-<section class="panel"><h2>Publish the site and configure CORS</h2>
+<section class="panel"><h2>Publish the verification page</h2>
 <p>Set the repository's Pages source to GitHub Actions, then manually run <code>Publish static lab</code>. Only <code>site/</code> is published. There is no automatic Azure deployment or live probe.</p>
-<p><code>allowedOrigin</code> must exactly match the site origin, without the Pages repository path. An empty value disables CORS. For a local site calling Azure, use <code>http://127.0.0.1:4173</code>. Only one origin is allowed and credentials are omitted. Do not add broad platform-level CORS rules.</p>
-<pre><code>az webapp config appsettings set --subscription YOUR-SUBSCRIPTION-ID --resource-group rg-appsvc-pqc \
-  --name YOUR-APP-NAME --settings ALLOWED_ORIGIN=https://YOUR-ACCOUNT.github.io</code></pre>
-<p>Enter the app's HTTPS origin without a path in the simulator. A browser failure cannot distinguish CORS, connectivity, or TLS problems.</p></section>
+<p>The page sends no target requests and processes evidence JSON within the browser. CLI connections do not need CORS either, so omit <code>allowedOrigin</code>. Set an explicit allowed origin only if a separate browser application needs to call the inspector API.</p>
+<p>Enter the app's HTTPS origin without a path on the verification page, then run the generated command locally.</p></section>
 <section class="panel"><h2>Compare same-connection evidence</h2>
-<p>Use only owned or authorized targets. Run the simulator's generated Go command, then import the new JSON file. TLS observations and the app UUID come from the same CLI connection, not the browser request. Files stay local and remain editable user-provided data.</p>
+<p>Use only owned or authorized targets. Run the verification page's generated Go command locally, then import the new JSON file. TLS observations and the app UUID come from the same CLI connection. Files stay local and remain editable user-provided data.</p>
 <pre><code>bash scripts/e2e.sh --url https://YOUR-APP-HOST --min-tls 1.3 --output-dir evidence-run</code></pre>
 <p>Requires Go 1.25+, Python 3, hybrid-capable OpenSSL 3.5+, Bash, and <code>timeout</code>. Use the standard HTTPS port 443. It runs only / preferred / classical once each, plus OpenSSL probes, without overwriting existing output. Exit 0 means observations completed; 1 means incomplete observations or errors; 2 means prerequisites are missing. Failure alone does not establish PQC unavailability.</p></section>
 <section class="panel"><h2>Billing and cleanup</h2>
