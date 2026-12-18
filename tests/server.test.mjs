@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-test("server script serves the simulator from outside the repository", { timeout: 10000 }, async t => {
+test("server script serves the verification page from outside the repository", { timeout: 10000 }, async t => {
   const server = spawn(fileURLToPath(new URL("../script/server", import.meta.url)), [], {
     cwd: tmpdir(), env: { ...process.env, PORT: "0", PYTHONUNBUFFERED: "1" },
   });
@@ -21,7 +21,7 @@ test("server script serves the simulator from outside the repository", { timeout
   assert.ok(origin, "server must announce its loopback listening address");
   const response = await fetch(`${origin}/simulator.html`);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /<title>App Service PQC Simulator<\/title>/);
+  assert.match(await response.text(), /<title>App Service PQC Verification Method<\/title>/);
   const module = await fetch(`${origin}/assets/simulator.mjs`);
   assert.equal(module.status, 200);
 });

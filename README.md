@@ -1,6 +1,6 @@
 # App Service PQC Design Lab
 
-[English](README_en.md) · [シミュレーター](site/simulator.html) · [構築ガイド](site/guide.html) · [仮説と再現手順](site/faq.html)
+[English](README_en.md) · [検証方法](site/simulator.html) · [構築ガイド](site/guide.html) · [仮説と再現手順](site/faq.html)
 
 **PQC に対応することと、PQC を保証できることは違います。** App Service 直結の構成で、仕様に基づく予測、アプリの応答、同じ接続の TLS 証拠を比較するラボです。Front Door / Application Gateway は対象に含みません。
 
@@ -37,7 +37,7 @@ Node.js 22+、Python 3、Go 1.25+ を使用します。別ターミナルでそ�
 node backend/server.mjs
 ```
 
-ローカルアプリの HTTP は応答形式の確認専用です。シミュレーターの送信先・CLI は HTTPS のみを受け付けます。ブラウザーから鍵交換グループを指定・取得することはできません。
+ローカルアプリの HTTP は応答形式の確認専用です。実接続の検証には HTTPS と CLI を使います。検証方法ページはコマンドの準備と保存した証拠の照合だけを行い、接続先への通信はしません。ページ内 JavaScript から鍵交換グループを指定・取得することはできません。
 
 ## 自分の接続の証拠を採取する
 
@@ -52,7 +52,7 @@ go -C clients/go run . \
 
 新しいファイル名を指定してください。`only` は TLS 1.3 とハイブリッドだけを提示し、証明書・鍵交換を確認してから HTTP を送ります。古典では再接続しません。`preferred` は既定のネゴシエーション、`classical` は古典のみの TLS 1.3、`tls12` は TLS 1.2 の比較用です。宣言した最小 TLS は Azure 設定の自動取得ではありません。
 
-シミュレーターで同じ接続先・テーマ・モード・最小 TLS を選び、JSON を読み込みます。ファイルはブラウザー内で処理され、アップロードされません。利用者が編集できるデータであり第三者認証ではありません。ブラウザー送信と CLI は別リクエストです。
+検証方法ページで同じ接続先・テーマ・モード・最小 TLS を選び、CLI で保存した JSON を読み込みます。ファイルはブラウザー内で処理され、アップロードされません。利用者が編集できるデータであり第三者認証ではありません。図と期待結果は検証準備用で、実測ではありません。
 
 ```bash
 # Go と OpenSSL 3.5+ が必要。各 CLI モードを1回ずつ、追加で TLS プローブを実行
@@ -66,14 +66,13 @@ bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
 
 ## 配置・公開
 
-[構築ガイド](site/guide.html)に Azure CLI、Bicep、アプリ ZIP 配置、CORS、課金と後片付けを記載しています。既存アプリへの ZIP 配置は内容を変更するため、専用のデモアプリを使用してください。`allowedOrigin` はサイト URL ではなく origin（例 `https://YOUR-ACCOUNT.github.io`）です。
+[構築ガイド](site/guide.html)に Azure CLI、Bicep、アプリ ZIP 配置、課金と後片付けを記載しています。既存アプリへの ZIP 配置は内容を変更するため、専用のデモアプリを使用してください。検証方法ページと CLI に CORS 設定は不要です。
 
 `az login` 済みを前提に、対象を明示して専用環境を作成・再配置します。**B1 以上の有料リソースを作成します。** リージョンのクォータと予算を先に確認してください。
 
 ```bash
 ./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
-  --resource-group rg-appsvc-pqc --location japaneast \
-  --allowed-origin http://127.0.0.1:4173
+  --resource-group rg-appsvc-pqc --location japaneast
 
 # グループ内の全リソースを表示し、グループ名を入力した場合だけ削除
 ./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
@@ -90,12 +89,12 @@ CI は Azure 接続なしで動きます。Pages ワークフローは手動起�
 
 | パス | 用途 |
 |---|---|
-| `site/` | 日本語・英語の静的シミュレーター、解説と構成図 |
+| `site/` | 日本語・英語の検証方法、CLI コマンド生成、ローカル証拠照合、構成図 |
 | `backend/` | GET / HEAD の HTML・JSON 応答、`/healthz`、限定的な CORS |
 | `clients/go/` | 同一接続の TLS とアプリ応答を記録する CLI |
 | `script/` | 繰り返し作業の入口：`server`、`test`、`deploy`、`cleanup` |
 | `scripts/` | 配置、証拠採取、OpenSSL プローブ、ローカル適合テスト |
-| `clients/python/` | 既存の補助クライアント。Python 3.15+ / OpenSSL 3.5+ が必要。シミュレーター用 v1 証拠は Go を使用 |
+| `clients/python/` | 既存の補助クライアント。Python 3.15+ / OpenSSL 3.5+ が必要。ページの照合用 v1 証拠は Go を使用 |
 | `docs/` | [詳細設計](docs/design.md)、[証拠のスキーマ](docs/contracts/evidence-v1.schema.json)、承認済み設計・計画 |
 
 ```bash

@@ -1,6 +1,6 @@
 # App Service PQC Design Lab
 
-[日本語](README.md) · [Simulator](site/simulator.html?lang=en) · [Build guide](site/guide.html?lang=en) · [Hypotheses](site/faq.html?lang=en)
+[日本語](README.md) · [Verification method](site/simulator.html?lang=en) · [Build guide](site/guide.html?lang=en) · [Hypotheses](site/faq.html?lang=en)
 
 **PQC support is not a PQC guarantee.** Compare specification-based predictions, application responses, and TLS evidence from the same connection. This lab covers direct App Service access, not Front Door or Application Gateway.
 
@@ -37,7 +37,7 @@ To use another port, run `PORT=4174 ./script/server`.
 node backend/server.mjs
 ```
 
-Local HTTP only demonstrates application responses. Simulator requests and the CLI require HTTPS. Browser JavaScript cannot set or inspect the TLS group.
+Local HTTP only demonstrates application responses. Use HTTPS and the CLI for real connection checks. The verification page only prepares commands and compares saved evidence; it never sends requests to your target. Page JavaScript cannot select or inspect the TLS group.
 
 ## Capture your connection
 
@@ -52,7 +52,7 @@ go -C clients/go run . \
 
 Choose a new filename. `only` offers TLS 1.3 and hybrid key exchange only, validates the certificate and negotiated group before HTTP, and never reconnects classically. `preferred` uses default negotiation; `classical` uses classical TLS 1.3; `tls12` provides a TLS 1.2 comparison. The declared minimum is user input, not automatically retrieved Azure configuration.
 
-Select the same target, topic, mode, and minimum TLS in the simulator, then import the JSON. Files stay in the browser, without upload or default persistence. They are editable user-provided data, not authenticated attestation. Browser requests and CLI evidence are separate requests.
+Select the same target, topic, mode, and minimum TLS on the verification page, then import the JSON saved by the CLI. Files stay in the browser, without upload or default persistence. They are editable user-provided data, not authenticated attestation. Diagrams and expectations prepare verification; they are not measurements.
 
 ```bash
 # Requires Go and OpenSSL 3.5+. Runs each CLI mode once, plus TLS probes
@@ -66,14 +66,13 @@ Checking TLS 1.3 minimum rejection requires a received `protocol_version` alert;
 
 ## Deploy and publish
 
-The [build guide](site/guide.html?lang=en) covers Azure CLI, Bicep, backend-only ZIP deployment, CORS, billing, and cleanup. Use a dedicated demo app: ZIP deployment changes existing application content. `allowedOrigin` is an origin such as `https://YOUR-ACCOUNT.github.io`, without the repository path.
+The [build guide](site/guide.html?lang=en) covers Azure CLI, Bicep, backend-only ZIP deployment, billing, and cleanup. Use a dedicated demo app: ZIP deployment changes existing application content. Neither the verification page nor the CLI needs CORS configuration.
 
 After `az login`, explicitly select the target to create or redeploy a dedicated environment. **These commands create billable resources at B1 or above.** Check regional quota and budget first.
 
 ```bash
 ./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
-  --resource-group rg-appsvc-pqc --location japaneast \
-  --allowed-origin http://127.0.0.1:4173
+  --resource-group rg-appsvc-pqc --location japaneast
 
 # Lists ALL group resources; deletion requires typing the exact group name
 ./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
@@ -90,12 +89,12 @@ CI needs no Azure access. The manually triggered Pages workflow publishes only `
 
 | Path | Purpose |
 |---|---|
-| `site/` | Bilingual simulator, explanations, and topology diagrams |
+| `site/` | Bilingual verification method, CLI command generation, local evidence comparison, topology diagrams |
 | `backend/` | GET / HEAD HTML and JSON responses, `/healthz`, restricted CORS |
 | `clients/go/` | Same-connection TLS and application evidence |
 | `script/` | Repeated-work entry points: `server`, `test`, `deploy`, `cleanup` |
 | `scripts/` | Deployment, evidence collection, OpenSSL probes, local conformance |
-| `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for simulator evidence v1 |
+| `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for evidence v1 accepted by the page |
 | `docs/` | [Detailed design](docs/design.md), [evidence schema](docs/contracts/evidence-v1.schema.json), approved spec and plan |
 
 ```bash
