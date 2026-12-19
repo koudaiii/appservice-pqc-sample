@@ -89,10 +89,9 @@ const copy = {
   refuted: ["仮説は反証されます：TLS 1.3 だけでは PQC を必須化できません。", "The hypothesis is refuted: TLS 1.3 alone does not require PQC."],
   conclusionTitle: ["この結果から、何を設計する？", "What should you design from this?"],
   limitations: ["鍵交換・暗号スイート・証明書署名は別の要素です。外側の成功は、内部区間の PQC 化や全クライアントへの強制を意味しません。", "Key exchange, cipher suites, and certificate signatures are distinct. An inbound success does not make the worker hop PQC or enforce PQC for every client."],
-  footer: ["App Service 直結のみ · ダミー値のみ使用 · 大量送信なし · Azure 実機結果は未検証", "Direct App Service only · Dummy values only · No bulk requests · Azure results not yet verified"],
+  footer: ["App Service 直結 · CLI で TLS を記録 · HTTP 応答と照合 · 接続条件を比較", "Direct App Service access · Record TLS with the CLI · Correlate HTTP responses · Compare connection conditions"],
   overview: ["対応範囲を、通信の境界から理解する。", "Understand support through connection boundaries."],
   overviewText: ["アプリはリクエストに意味のある応答を返し、CLI はその接続の TLS を観測します。予測・実測・観測不能なことを分けて、サービスの設計判断につなげます。", "The app returns meaningful request observations, while the CLI inspects that connection's TLS. Separate predictions, measurements, and unobservable boundaries before making design decisions."],
-  notMeasured: ["図は仕様上の対応範囲です。Azure の実測結果ではありません。", "The diagram describes documented scope, not an Azure measurement."],
 };
 
 function selectLanguage() {
