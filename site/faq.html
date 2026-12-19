@@ -5,7 +5,7 @@
 <a href="simulator.html" data-local-link data-i18n="simulator"></a><a href="guide.html" data-local-link data-i18n="guide"></a>
 <a href="scope.html" data-local-link data-i18n="scope"></a><a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=en">English</a></nav></header>
 <main><h1 data-i18n="faq"></h1>
-<figure class="panel"><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker"><figcaption data-i18n="notMeasured"></figcaption></figure>
+<figure class="panel"><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker"></figure>
 <article data-lang="ja">
 <p class="lead">同じ直結構成で、外側の条件を変えて比較します。下記は再現手順と期待であり、Azure 実測結果ではありません。送信先は自分の許可された観測用アプリに限定してください。</p>
 <section class="panel"><h2>対応クライアントはどう接続するか</h2><p><strong>仮説：</strong>対応クライアントと対応フロントエンドならハイブリッドを使える。</p><p><strong>手順：</strong>検証方法ページで同名テーマを選び、接続先、最小 TLS を合わせます。ハイブリッドのみと通常のネゴシエーションでそれぞれ生成した CLI を手元で実行し、別名の JSON を保存・読込します。</p><p><strong>期待：</strong>対応する接続で <code>X25519MLKEM768</code> を観測できます。ただし通常のネゴシエーションは選択グループを保証しません。</p><p><strong>結果：</strong>Azure 未検証。失敗だけでは展開状況を特定できません。一つの成功を全接続へ一般化しません。</p></section>
