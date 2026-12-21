@@ -83,7 +83,7 @@ After `az login`, explicitly select the target to create or redeploy a dedicated
 
 Neither script changes the default subscription. Created groups carry `managed-by=appservice-pqc-sample`; existing unmarked groups cannot be changed or deleted. This tag identifies a dedicated group; it is not access control. Do not mix in other resources: `cleanup` deletes the entire group. Failures do not trigger automatic deletion, and stopping the app does not stop plan billing. Older manually created environments are not managed by these scripts. Environment details are not saved to files.
 
-CI needs no Azure access. The manually triggered Pages workflow publishes only `site/`, not the app or live evidence. Set the repository's Pages source to GitHub Actions before running it.
+CI needs no Azure access. The Pages workflow runs automatically on updates to `main`, including PR merges, and publishes only `site/`, not the app or live evidence. Manual redeployment is also available. Set the repository's Pages source to GitHub Actions.
 
 ## Components and development
 
