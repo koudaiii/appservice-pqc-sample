@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 310" role="img" aria-labelledby="title description">
   <title id="title">CLI と観測用アプリを使う App Service の検証構成</title>
-  <desc id="description">Go CLI から App Service に直接接続し、受信 TLS のバージョンと鍵交換グループを記録します。フロントエンドで TLS を終端し、別接続でワーカーの観測用アプリへリクエストを渡します。CLI で得た TLS の情報を、同じ接続の HTTP 応答と組み合わせて比較します。</desc>
+  <desc id="description">CLI で、App Service フロントエンドまでの TLS バージョンと鍵交換グループを確認します。ワーカーはリクエスト情報と UUID を返す観測用アプリの配置先です。</desc>
   <rect x="1" y="1" width="978" height="308" rx="14" fill="#f3f7fa" stroke="#d3dfe9"/>
   <rect x="15" y="18" width="585" height="195" rx="10" fill="#e6f4ee"/>
   <g font-family="system-ui,sans-serif" fill="#17364b" text-anchor="middle">
@@ -10,8 +10,7 @@
     <g font-size="15" font-weight="650"><text x="115" y="128">クライアント</text><text x="478" y="126">App Service</text><text x="478" y="150">フロントエンド</text><text x="860" y="129">ワーカー</text></g>
     <g font-size="12"><text x="115" y="154">Go CLI</text><text x="478" y="170">TLS 終端</text><text x="860" y="153">観測用アプリ</text>
       <text x="285" y="91">TLS 1.3 / ハイブリッド</text><text x="285" y="109">または古典の鍵交換</text>
-      <text x="678" y="91">別の接続</text><text x="678" y="109">ワーカー側の E2E TLS</text>
-      <text x="678" y="172">受信 TLS と分けて扱う</text></g>
+      <text x="678" y="91">リクエスト転送</text></g>
     <path d="M205 140h155m-10-6 10 6-10 6M591 140h170m-10-6 10 6-10 6" fill="none" stroke="#476e8a" stroke-width="2"/>
     <text x="490" y="242" font-size="14">only・preferred・classical を切り替え、受信 TLS で選ばれる鍵交換を比べる。</text>
     <text x="490" y="269" font-size="13">CLI：TLS バージョン・鍵交換グループ ／ アプリ：同じ接続の HTTP 応答と UUID</text>
