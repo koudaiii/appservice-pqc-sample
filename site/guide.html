@@ -26,7 +26,7 @@ az account list --query '[].{name:name,id:id}' -o table
 <pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
 <section class="panel"><h2>検証方法ページの公開</h2>
-<p>リポジトリの Pages 設定で GitHub Actions を選択し、<code>Publish static lab</code> を手動実行すると <code>site/</code> だけを公開します。自動 Azure 配置・自動プローブはありません。</p>
+<p>リポジトリの Pages 設定で GitHub Actions を選択すると、<code>main</code> への更新（PR のマージを含む）で <code>Publish static lab</code> が自動実行され、<code>site/</code> だけを公開します。手動での再公開も可能です。自動 Azure 配置・自動プローブはありません。</p>
 <p>ページは接続先への送信を行わず、証拠 JSON もブラウザー内で処理します。CLI の接続にも CORS は不要なので、<code>allowedOrigin</code> は省略できます。別のブラウザーアプリで観測用 API を使う場合に限り、許可する origin を明示的に設定してください。</p>
 <p>検証方法ページにはアプリの HTTPS origin（パスなし）を入力し、生成したコマンドを手元で実行します。</p></section>
 <section class="panel"><h2>同じ接続の証拠を比較する</h2>
@@ -60,7 +60,7 @@ az account list --query '[].{name:name,id:id}' -o table
 <pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
 <section class="panel"><h2>Publish the verification page</h2>
-<p>Set the repository's Pages source to GitHub Actions, then manually run <code>Publish static lab</code>. Only <code>site/</code> is published. There is no automatic Azure deployment or live probe.</p>
+<p>Set the repository's Pages source to GitHub Actions. <code>Publish static lab</code> then runs automatically on updates to <code>main</code>, including PR merges, and publishes only <code>site/</code>. Manual redeployment is also available. There is no automatic Azure deployment or live probe.</p>
 <p>The page sends no target requests and processes evidence JSON within the browser. CLI connections do not need CORS either, so omit <code>allowedOrigin</code>. Set an explicit allowed origin only if a separate browser application needs to call the inspector API.</p>
 <p>Enter the app's HTTPS origin without a path on the verification page, then run the generated command locally.</p></section>
 <section class="panel"><h2>Compare same-connection evidence</h2>
