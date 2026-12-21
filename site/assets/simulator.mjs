@@ -21,7 +21,7 @@ function targetUrl() {
 }
 function conditions() {
   return {scenarioId, targetUrl: targetUrl(), clientMode: $("mode").value, minimumTLS: $("minimum").value,
-    frontendHybrid: $("frontend").value, endToEndTLS: $("e2e").value === "unknown" ? "unknown" : $("e2e").value === "true"};
+    frontendHybrid: $("frontend").value};
 }
 function showComparison(context) {
   if (!imported) return;
@@ -37,7 +37,7 @@ function update() {
   let context;
   try { context = conditions(); } catch { /* An empty or partial origin is not executable. */ }
   const model = context ?? {scenarioId, clientMode: $("mode").value, minimumTLS: $("minimum").value,
-    frontendHybrid: $("frontend").value, endToEndTLS: $("e2e").value === "unknown" ? "unknown" : $("e2e").value === "true"};
+    frontendHybrid: $("frontend").value};
   const prediction = predict(model);
   $("prediction").textContent = t(prediction.connection);
   $("prediction").dataset.status = prediction.connection;
@@ -45,11 +45,11 @@ function update() {
   $("hypothesis").textContent = t(`hypothesis.${scenarioId}`);
   renderTopology($("topology"), model, lang);
   $("target-error").textContent = !context && $("target").value ? t("invalidTarget") : "";
-  $("command").textContent = !context ? t("invalidTarget") : scenarioId === "worker-boundary" ? t("workerUnobservable")
+  $("command").textContent = !context ? t("invalidTarget")
     : `go -C clients/go run . -url ${quote(context.targetUrl)} -mode ${quote(context.clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(context.minimumTLS)} \\\n  -marker 'pqc-demo' -output evidence.json`;
   showComparison(context);
 }
-for (const id of scenarioIds) {
+for (const id of scenarioIds.filter(id => id !== "worker-boundary")) {
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.scenario = id;
@@ -63,7 +63,7 @@ for (const id of scenarioIds) {
   });
   $("topics").append(button);
 }
-for (const id of ["target", "mode", "minimum", "frontend", "e2e"]) $(id).addEventListener("input", update);
+for (const id of ["target", "mode", "minimum", "frontend"]) $(id).addEventListener("input", update);
 
 $("evidence-file").addEventListener("change", async event => {
   const epoch = ++importEpoch;

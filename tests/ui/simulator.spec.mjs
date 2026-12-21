@@ -7,12 +7,12 @@ const upload = (page, value) => page.locator("#evidence-file").setInputFiles({
 });
 async function open(page, lang = "ja") {
   await page.goto(`/simulator.html?lang=${lang}`);
-  await expect(page.locator("[data-scenario]")).toHaveCount(4);
+  await expect(page.locator("[data-scenario]")).toHaveCount(3);
   await page.locator("#target").fill("https://demo.example");
 }
 
 for (const lang of ["ja", "en"]) {
-  test(`verification method explains CLI steps and observation limits (${lang})`, async ({ page }) => {
+  test(`verification method focuses on inbound TLS and keeps the worker as the app destination (${lang})`, async ({ page }) => {
     await open(page, lang);
     await expect(page.locator("h1")).toHaveText(lang === "ja" ? "PQC の検証方法" : "How to verify PQC");
     await expect(page.locator("#method-note")).toContainText(lang === "ja" ? "CLI" : "CLI");
@@ -31,11 +31,13 @@ for (const lang of ["ja", "en"]) {
     await page.locator("#frontend").selectOption("available");
     await expect(page.locator("#topology")).toContainText("X25519MLKEM768");
     await expect(page.locator("#command")).toContainText("-mode 'only'");
-    await page.locator('[data-scenario="worker-boundary"]').click();
-    await expect(page.locator("#prediction")).toContainText(lang === "ja" ? "観測不能" : "Unobservable");
-    await expect(page.locator("#topology")).toContainText(lang === "ja" ? "別の接続" : "Separate connection");
-    await expect(page.locator("#command")).not.toContainText("go -C");
-    await expect(page.locator("#command")).toContainText(lang === "ja" ? "観測不能" : "Unobservable");
+    await expect(page.locator('[data-scenario="worker-boundary"]')).toHaveCount(0);
+    await expect(page.locator("#e2e")).toHaveCount(0);
+    await expect(page.locator("#topology")).toContainText(lang === "ja" ? "観測用アプリ" : "inspector app");
+    await expect(page.locator("#topology")).not.toContainText("E2E");
+    await expect(page.locator('[data-i18n="measurementScope"]')).toHaveText(lang === "ja"
+      ? "CLI で、App Service フロントエンドまでの TLS バージョンと鍵交換グループを確認します。"
+      : "Use the CLI to check the TLS version and negotiated group up to the App Service front end.");
   });
 }
 
@@ -92,10 +94,4 @@ test("unsupported origins do not generate executable CLI commands", async ({ pag
     await expect(page.locator("#command")).not.toContainText("go -C");
     await expect(page.locator("#target-error")).not.toBeEmpty();
   }
-});
-
-test("offline topology preserves an unknown E2E setting", async ({ page }) => {
-  await page.goto("/simulator.html?lang=en");
-  await page.locator("#e2e").selectOption("unknown");
-  await expect(page.locator("#topology")).toContainText("E2E TLS: unknown");
 });
