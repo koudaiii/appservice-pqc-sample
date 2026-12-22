@@ -47,9 +47,8 @@ h2 { font: 400 clamp(24px, 2.5vw, 28px)/1.4 var(--serif); margin: 0 0 1.25rem; l
 h3 { font: 400 21px/1.4 var(--serif); }
 p { margin: .75rem 0 1.25rem; }
 .eyebrow { font-size: .75rem; letter-spacing: .13em; color: var(--accent); margin-bottom: 1.25rem; }
-.lead { max-width: 769px; font-size: 1.15rem; color: var(--muted); margin-bottom: 2rem; }
+.lead { font-size: 1.15rem; color: var(--muted); margin-bottom: 2rem; }
 .panel { min-width: 0; border-top: 1px solid var(--line-soft); padding: 2.5rem 0 0; margin-top: 3rem; }
-.panel > p, .panel > ul, .panel > ol { max-width: 80ch; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 .controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; margin-block: 1.5rem; }
 .topics { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 1.5rem; }
