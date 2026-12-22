@@ -1,5 +1,22 @@
 import { test, expect } from "@playwright/test";
 
+for (const lang of ["ja", "en"]) {
+  test(`article text and lists align with the diagram width (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const path of ["faq", "scope"]) {
+      await page.goto(`/${path}.html?lang=${lang}`);
+      const diagram = await page.locator("main > figure").boundingBox();
+      const blocks = page.locator("article > .lead:visible, article .panel > p:visible, article .panel > ul:visible, article .panel > ol:visible");
+      expect(await blocks.count()).toBeGreaterThan(0);
+      for (const block of await blocks.all()) {
+        const bounds = await block.boundingBox();
+        expect(bounds.x, `${path}: left edge`).toBeCloseTo(diagram.x, 0);
+        expect(bounds.width, `${path}: content width`).toBeCloseTo(diagram.width, 0);
+      }
+    }
+  });
+}
+
 for (const width of [390, 1440]) {
   test(`shared blog theme remains readable across pages at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
