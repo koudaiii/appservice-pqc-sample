@@ -18,7 +18,7 @@ const copy = {
   checkTLS: ["TLS：証明書検証、TLS バージョン、実際に選択されたグループを確認します。ハイブリッドなら X25519MLKEM768 が記録されます。TLS 1.3 だけでは PQC の証拠になりません。", "TLS: check certificate verification, TLS version, and the actual negotiated group. Hybrid exchange is recorded as X25519MLKEM768; TLS 1.3 alone is not PQC evidence."],
   checkHTTP: ["HTTP：送信の有無、ステータス、観測用アプリの応答検証を確認します。TLS と応答の UUID は同じ CLI 接続に由来します。HTTP 成功だけでは PQC を証明できません。", "HTTP: check whether a request was sent, its status, and inspector response validation. TLS evidence and the response UUID come from the same CLI connection. HTTP success alone does not establish PQC."],
   checkControls: ["比較：only はハイブリッド必須、preferred は通常交渉、classical は古典 TLS 1.3、tls12 は最小 TLS の比較用です。TLS 1.2 の拒否確認は構築ガイドの e2e 手順を使い、単なる接続失敗を拒否成功とみなしません。", "Controls: only requires hybrid, preferred uses default negotiation, classical offers classical TLS 1.3, and tls12 compares the minimum TLS policy. Use the build guide's e2e procedure to check TLS 1.2 rejection; a connection failure alone is not verified rejection."],
-  compareTitle: ["3. 証拠を読み込み、期待結果と照合する", "3. Import evidence and compare with expectations"],
+  compareTitle: ["3. CLI で検証する", "3. Verify with the CLI"],
   modelNote: ["これは仕様に基づく予測です。ここを編集しても Azure の設定やブラウザーの TLS は変わりません。", "This is a specification-based prediction. Changing these controls does not configure Azure or the browser's TLS."],
   choose: ["何を確かめる？", "What do you want to understand?"],
   "compatible-client": ["対応クライアントはどう接続するか", "How do compatible clients connect?"],
