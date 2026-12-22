@@ -10,8 +10,8 @@ let imported = null;
 let importEpoch = 0;
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
-function targetUrl() {
-  const url = new URL($("target").value);
+function targetUrl(origin = $("target").value) {
+  const url = new URL(origin);
   if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || url.pathname !== "/") {
     throw new Error(t("invalidTarget"));
   }
@@ -45,8 +45,9 @@ function update() {
   $("hypothesis").textContent = t(`hypothesis.${scenarioId}`);
   renderTopology($("topology"), model, lang);
   $("target-error").textContent = !context && $("target").value ? t("invalidTarget") : "";
-  $("command").textContent = !context ? t("invalidTarget")
-    : `go -C clients/go run . -url ${quote(context.targetUrl)} -mode ${quote(context.clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(context.minimumTLS)} \\\n  -marker 'pqc-demo' -output evidence.json`;
+  const commandTarget = context?.targetUrl ?? (!$("target").value ? targetUrl($("target").placeholder) : null);
+  $("command").textContent = !commandTarget ? t("invalidTarget")
+    : `go -C clients/go run . -url ${quote(commandTarget)} -mode ${quote(model.clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(model.minimumTLS)} \\\n  -marker 'pqc-demo' -output evidence.json`;
   showComparison(context);
 }
 for (const id of scenarioIds.filter(id => id !== "worker-boundary")) {

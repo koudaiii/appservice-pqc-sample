@@ -12,6 +12,26 @@ async function open(page, lang = "ja") {
 }
 
 for (const lang of ["ja", "en"]) {
+  test(`empty origins show an editable command example without becoming evidence context (${lang})`, async ({ page }) => {
+    await page.goto(`/simulator.html?lang=${lang}`);
+    await expect(page.locator("[data-scenario]")).toHaveCount(3);
+    await expect(page.locator("#target")).toBeEmpty();
+    await expect(page.locator("#target-error")).toBeEmpty();
+    await expect(page.locator("#command")).toContainText("https://your-app.azurewebsites.net/api/inspect?scenario=tls13-does-not-require-pqc");
+    await expect(page.locator("#command")).toContainText("-mode 'classical'");
+    await page.locator("#mode").selectOption("only");
+    await expect(page.locator("#command")).toContainText("-mode 'only'");
+    await page.locator("#target").fill("https://demo.example");
+    await expect(page.locator("#command")).toContainText("https://demo.example/api/inspect");
+    await page.locator("#mode").selectOption("classical");
+    await upload(page, classical);
+    await expect(page.locator("#comparison")).toHaveAttribute("data-status", "match");
+    await page.locator("#target").fill("");
+    await expect(page.locator("#command")).toContainText("https://your-app.azurewebsites.net/api/inspect");
+    await expect(page.locator("#target-error")).toBeEmpty();
+    await expect(page.locator("#comparison")).toHaveAttribute("data-status", "not-comparable");
+  });
+
   test(`split workspace keeps settings next to explanations while scrolling (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await open(page, lang);
@@ -87,7 +107,7 @@ for (const lang of ["ja", "en"]) {
     await expect(page.locator("#cli-title")).toHaveText(lang === "ja"
       ? "2. CLI で 1 接続ずつ記録する" : "2. Record one connection at a time with the CLI");
     await expect(page.locator("#import-title")).toHaveText(lang === "ja"
-      ? "3. 証拠を読み込み、期待結果と照合する" : "3. Import evidence and compare with expectations");
+      ? "3. CLI で検証する" : "3. Verify with the CLI");
     await expect(page.locator("#send")).toHaveCount(0);
     await expect(page.locator("#browser-response")).toHaveCount(0);
     await expect(page.locator("#command")).toContainText("-mode 'classical'");
