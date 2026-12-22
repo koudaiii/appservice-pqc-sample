@@ -145,9 +145,6 @@ summary { cursor: pointer; font-weight: 600; }
 .verification-page > h1 { font-size: clamp(30px, 3vw, 36px); margin: 0 0 .75rem; }
 .verification-page > .lead { margin: 0 0 1rem; }
 .verification-page > #method-note { font-size: .85rem; line-height: 1.5; margin: .5rem 0 .75rem; }
-#verification-overview { margin: 0 0 1.25rem; }
-#verification-overview > summary { min-height: 44px; padding-block: .5rem; }
-#verification-overview figure { margin-block: 1rem; }
 .verification-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.75rem; align-items: start; }
 .verification-settings {
   position: sticky;
