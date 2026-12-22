@@ -1,13 +1,10 @@
 import { predict, scenarioIds } from "./scenarios.mjs";
-import { compareEvidence, parseEvidence } from "./evidence.mjs";
 import { currentLanguage as lang, translate, scenarioLabel } from "./i18n.mjs";
 import { renderTopology } from "./diagram.mjs";
 
 const t = key => translate(lang, key);
 const $ = id => document.getElementById(id);
 let scenarioId = "tls13-does-not-require-pqc";
-let imported = null;
-let importEpoch = 0;
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
 function targetUrl(origin = $("target").value) {
@@ -22,16 +19,6 @@ function targetUrl(origin = $("target").value) {
 function conditions() {
   return {scenarioId, targetUrl: targetUrl(), clientMode: $("mode").value, minimumTLS: $("minimum").value,
     frontendHybrid: $("frontend").value};
-}
-function showComparison(context) {
-  if (!imported) return;
-  const comparison = context ? compareEvidence(context, imported) : {status: "not-comparable", rationaleKey: "contextMismatch"};
-  $("comparison").textContent = t(comparison.status);
-  $("comparison").dataset.status = comparison.status;
-  $("comparison-detail").textContent = t(comparison.rationaleKey);
-  if (comparison.status === "match" && scenarioId === "tls13-does-not-require-pqc" && imported.mode === "classical") {
-    $("comparison-detail").textContent += ` ${t("refuted")}`;
-  }
 }
 function update() {
   let context;
@@ -48,7 +35,6 @@ function update() {
   const commandTarget = context?.targetUrl ?? (!$("target").value ? targetUrl($("target").placeholder) : null);
   $("command").textContent = !commandTarget ? t("invalidTarget")
     : `go -C clients/go run . -url ${quote(commandTarget)} -mode ${quote(model.clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(model.minimumTLS)} \\\n  -marker 'pqc-demo' -output evidence.json`;
-  showComparison(context);
 }
 for (const id of scenarioIds.filter(id => id !== "worker-boundary")) {
   const button = document.createElement("button");
@@ -66,26 +52,4 @@ for (const id of scenarioIds.filter(id => id !== "worker-boundary")) {
 }
 for (const id of ["target", "mode", "minimum", "frontend"]) $(id).addEventListener("input", update);
 
-$("evidence-file").addEventListener("change", async event => {
-  const epoch = ++importEpoch;
-  imported = null;
-  $("comparison").textContent = t("noEvidence");
-  $("comparison").removeAttribute("data-status");
-  $("comparison-detail").textContent = "";
-  $("evidence-context").textContent = "";
-  $("evidence-response").textContent = "";
-  const file = event.target.files[0];
-  if (!file) return;
-  try {
-    if (file.size > 1048576) throw new Error("Too large");
-    const evidence = parseEvidence(await file.text());
-    if (epoch !== importEpoch) return;
-    imported = evidence;
-    $("evidence-context").textContent = `${t(evidence.tool.version === "synthetic" ? "synthetic" : "userProvided")}\n${evidence.time}\n${evidence.url}\n${evidence.mode} · ${evidence.tls.version ?? "—"} · ${evidence.tls.group ?? "—"}`;
-    $("evidence-response").textContent = JSON.stringify(evidence, null, 2);
-    update();
-  } catch {
-    if (epoch === importEpoch) $("comparison").textContent = t("importError");
-  }
-});
 update();

@@ -37,7 +37,7 @@ To use another port, run `PORT=4174 ./script/server`.
 node backend/server.mjs
 ```
 
-Local HTTP only demonstrates application responses. Use HTTPS and the CLI for real connection checks. The verification page only prepares commands and compares saved evidence; it never sends requests to your target. Page JavaScript cannot select or inspect the TLS group.
+Local HTTP only demonstrates application responses. Use HTTPS and the CLI for real connection checks. The verification page organizes conditions and expectations and prepares commands; it never sends requests to your target. Page JavaScript cannot select or inspect the TLS group.
 
 ## Capture your connection
 
@@ -52,7 +52,7 @@ go -C clients/go run . \
 
 Choose a new filename. `only` offers TLS 1.3 and hybrid key exchange only, validates the certificate and negotiated group before HTTP, and never reconnects classically. `preferred` uses default negotiation; `classical` uses classical TLS 1.3; `tls12` provides a TLS 1.2 comparison. The declared minimum is user input, not automatically retrieved Azure configuration.
 
-Select the same target, topic, mode, and minimum TLS on the verification page, then import the JSON saved by the CLI. Files stay in the browser, without upload or default persistence. They are editable user-provided data, not authenticated attestation. Diagrams and expectations prepare verification; they are not measurements.
+Select the target, topic, mode, and minimum TLS on the verification page, then run the generated command locally. Inspect TLS details and HTTP responses in the JSON saved by the CLI and compare them with the page's expectations.
 
 ```bash
 # Requires Go and OpenSSL 3.5+. Runs each CLI mode once, plus TLS probes
@@ -89,12 +89,12 @@ CI needs no Azure access. The Pages workflow runs automatically on updates to `m
 
 | Path | Purpose |
 |---|---|
-| `site/` | Bilingual verification method, CLI command generation, local evidence comparison, topology diagrams |
+| `site/` | Bilingual verification method, CLI command generation, expectations, topology diagrams |
 | `backend/` | GET / HEAD HTML and JSON responses, `/healthz`, restricted CORS |
 | `clients/go/` | Same-connection TLS and application evidence |
 | `script/` | Repeated-work entry points: `server`, `test`, `deploy`, `cleanup` |
 | `scripts/` | Deployment, evidence collection, OpenSSL probes, local conformance |
-| `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for evidence v1 accepted by the page |
+| `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for same-connection evidence v1 |
 | `docs/` | [Detailed design](docs/design.md), [evidence schema](docs/contracts/evidence-v1.schema.json), approved spec and plan |
 
 ```bash
