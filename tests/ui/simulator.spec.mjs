@@ -12,6 +12,72 @@ async function open(page, lang = "ja") {
 }
 
 for (const lang of ["ja", "en"]) {
+  test(`split workspace keeps settings next to explanations while scrolling (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open(page, lang);
+    const settings = page.locator(".verification-settings");
+    const results = page.locator(".verification-results");
+    await expect(settings).toBeVisible();
+    const left = await settings.boundingBox();
+    const right = await results.boundingBox();
+    expect(left.x + left.width).toBeLessThan(right.x);
+    expect(left.y).toBeCloseTo(right.y, 0);
+    const command = await page.locator("#command").boundingBox();
+    expect(command.y + command.height).toBeLessThanOrEqual(1000);
+
+    const overview = page.locator("#verification-overview");
+    await expect(overview.locator("img")).toBeHidden();
+    await overview.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(overview.locator("img")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(overview.locator("img")).toBeHidden();
+
+    await page.locator("#cli-title").scrollIntoViewIfNeeded();
+    await expect(settings).toBeInViewport();
+    expect((await settings.boundingBox()).y).toBeGreaterThanOrEqual(0);
+    await page.locator("#mode").selectOption("only");
+    await expect(page.locator("#command")).toContainText("-mode 'only'");
+    await expect(page.locator("#cli-title")).toBeInViewport();
+  });
+}
+
+test("short desktop viewports keep every setting reachable beside the CLI", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await open(page, "en");
+  await expect(page.locator(".verification-settings")).toBeVisible();
+  await page.locator("#cli-title").scrollIntoViewIfNeeded();
+  await page.locator("#frontend").scrollIntoViewIfNeeded();
+  await expect(page.locator("#frontend")).toBeInViewport();
+  await page.locator("#minimum").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#frontend")).toBeFocused();
+  await page.locator("#frontend").selectOption("available");
+  await expect(page.locator("#cli-title")).toBeInViewport();
+  const bounds = await page.locator(".verification-settings").boundingBox();
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(560);
+});
+
+for (const width of [390, 1024]) {
+  test(`narrow workspace stacks settings before explanations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "ja");
+    const settings = page.locator(".verification-settings");
+    await expect(settings).toBeVisible();
+    const left = await settings.boundingBox();
+    const right = await page.locator(".verification-results").boundingBox();
+    expect(left.y + left.height).toBeLessThanOrEqual(right.y);
+    await page.locator("#frontend").scrollIntoViewIfNeeded();
+    await expect(page.locator("#frontend")).toBeInViewport();
+    await page.locator("#target").fill(`https://${"long".repeat(12)}.example`);
+    await expect(page.locator("#command")).toContainText("longlong");
+    await page.locator("#command").scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const lang of ["ja", "en"]) {
   test(`verification method focuses on inbound TLS and keeps the worker as the app destination (${lang})`, async ({ page }) => {
     await open(page, lang);
     await expect(page.locator("h1")).toHaveText(lang === "ja" ? "PQC の検証方法" : "How to verify PQC");
