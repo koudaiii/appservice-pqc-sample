@@ -141,6 +141,44 @@ summary { cursor: pointer; font-weight: 600; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 [hidden] { display: none !important; }
 
+.verification-page { max-width: 1600px; padding-top: 2rem; }
+.verification-page > h1 { font-size: clamp(30px, 3vw, 36px); margin: 0 0 .75rem; }
+.verification-page > .lead { margin: 0 0 1rem; }
+.verification-page > #method-note { font-size: .85rem; line-height: 1.5; margin: .5rem 0 .75rem; }
+#verification-overview { margin: 0 0 1.25rem; }
+#verification-overview > summary { min-height: 44px; padding-block: .5rem; }
+#verification-overview figure { margin-block: 1rem; }
+.verification-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.75rem; align-items: start; }
+.verification-settings {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: #fffdf8;
+}
+.verification-settings h2, .verification-results h2 { font-size: 24px; margin-bottom: .75rem; }
+.verification-settings h3 { font-size: 20px; margin: 1rem 0 .75rem; }
+.verification-settings .topics { gap: .5rem; margin-bottom: 1rem; }
+.verification-settings .topics button { width: 100%; justify-content: flex-start; text-align: left; padding-inline: 1rem; }
+.verification-settings .controls { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin: 1rem 0 0; }
+.verification-settings #target-help { font-size: .8rem; }
+.verification-settings #target-error:empty { display: none; }
+.verification-results { min-width: 0; }
+.verification-results > .panel { margin: 0; padding: 1.25rem 0; }
+.verification-results p { margin: .5rem 0 .75rem; }
+.verification-results #topology { margin: .5rem 0 .75rem; }
+.verification-results pre { margin-block: .75rem; padding: 1rem; }
+
+@media (max-width: 1099px) {
+  .verification-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .verification-settings { position: static; max-height: none; overflow: visible; }
+}
 @media (max-width: 1226px) { footer { margin-inline: 24px; } }
 @media (max-width: 780px) {
   nav { gap: .25rem 1rem; }

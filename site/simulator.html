@@ -12,21 +12,22 @@
   <a href="simulator.html" aria-current="page" data-local-link data-i18n="simulator"></a>
   <a href="guide.html" data-local-link data-i18n="guide"></a><a href="scope.html" data-local-link data-i18n="scope"></a>
   <a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=en">English</a></nav></header>
-<main>
+<main class="verification-page">
   <div class="eyebrow">APP SERVICE DIRECT · DESIGN LAB</div>
   <h1 data-i18n="methodTitle"></h1><p class="lead" data-i18n="methodIntro"></p>
   <p id="method-note" class="note" data-i18n="methodNote"></p>
-  <section class="panel" aria-labelledby="boundary-title">
-    <h2 id="boundary-title" data-i18n="boundaryTitle"></h2>
+  <details id="verification-overview">
+    <summary id="boundary-title" data-i18n="boundaryTitle"></summary>
     <figure><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker"></figure>
     <p data-i18n="measurementScope"></p>
-  </section>
-  <section class="panel" aria-labelledby="topics-title">
+    <p class="note" data-i18n="modelNote"></p>
+  </details>
+  <div class="verification-layout">
+  <aside class="panel verification-settings" aria-labelledby="conditions-title">
     <h2 id="conditions-title" data-i18n="conditionsTitle"></h2>
     <label for="target" data-i18n="targetLabel"></label><input id="target" type="url" placeholder="https://your-app.azurewebsites.net" autocomplete="off" aria-describedby="target-help target-error">
     <p class="muted" id="target-help" data-i18n="targetHelp"></p><p id="target-error" class="error"></p>
-    <h2 id="topics-title" data-i18n="choose"></h2><div class="topics" id="topics"></div>
-    <p><strong data-i18n="hypothesis"></strong>：<span id="hypothesis"></span></p>
+    <h3 id="topics-title" data-i18n="choose"></h3><div class="topics" id="topics"></div>
     <div class="controls">
       <div><label for="mode" data-i18n="modeLabel"></label><select id="mode">
         <option value="only" data-i18n="only"></option><option value="preferred" data-i18n="preferred"></option>
@@ -36,15 +37,17 @@
       <div><label for="frontend" data-i18n="frontendLabel"></label><select id="frontend">
         <option value="unknown" data-i18n="unknown"></option><option value="available" data-i18n="available"></option>
         <option value="unavailable" data-i18n="unavailable"></option></select></div>
-    </div><p class="note" data-i18n="modelNote"></p>
-  </section>
+    </div>
+  </aside>
+  <div class="verification-results">
   <section class="panel" aria-labelledby="diagram-title">
     <h2 id="diagram-title" data-i18n="expectedTitle"></h2><p class="muted" data-i18n="diagramPrediction"></p>
+    <p><strong data-i18n="hypothesis"></strong>：<span id="hypothesis"></span></p>
     <div id="topology"></div><div aria-live="polite"><span id="prediction" class="badge"></span><p id="rationale"></p></div>
   </section>
   <section class="panel" aria-labelledby="cli-title">
       <h2 id="cli-title" data-i18n="recordTitle"></h2>
-      <p data-i18n="recordHelp"></p><p class="muted" data-i18n="cliHelp"></p><pre id="command"></pre>
+      <pre id="command"></pre><p data-i18n="recordHelp"></p><p class="muted" data-i18n="cliHelp"></p>
       <ul><li data-i18n="checkTLS"></li><li data-i18n="checkHTTP"></li><li data-i18n="checkControls"></li></ul>
       <p class="note" data-i18n="observationIncomplete"></p>
       <a href="guide.html" data-local-link data-i18n="guide"></a>
@@ -58,6 +61,8 @@
   </section>
   <section class="panel"><h2 data-i18n="conclusionTitle"></h2><p data-i18n="limitations"></p>
     <a href="scope.html" data-local-link data-i18n="scope"></a> · <a href="faq.html" data-local-link data-i18n="faq"></a></section>
+  </div>
+  </div>
 </main>
 <footer data-i18n="footer"></footer>
 </body></html>
