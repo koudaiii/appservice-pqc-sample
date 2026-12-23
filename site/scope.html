@@ -8,25 +8,23 @@
 <figure class="panel"><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker"></figure>
 <article data-lang="ja">
 <section class="panel"><h2>このラボで用意したもの</h2><p>将来の解読に備える PQC 移行の一歩として、App Service の受信 TLS でハイブリッド鍵交換を確かめる構成を用意しました。ワーカーにはリクエスト情報と UUID を返す観測用アプリを配置し、Go CLI で TLS の情報と同じ接続の HTTP 応答を JSON に記録します。検証方法ページでは、接続条件に応じたコマンドと期待結果を確認できます。</p></section>
-<section class="panel"><h2>接続条件を変えて確かめたいこと</h2><ul>
-<li><strong>only：</strong>ハイブリッド鍵交換 <code>X25519MLKEM768</code> を指定して接続し、選択されたグループと HTTP 応答を確認します。CLI がハイブリッド成立を確認してから HTTP を送る動作も確かめます。</li>
-<li><strong>preferred：</strong>通常のネゴシエーションで接続し、実際にどの鍵交換グループが選ばれるかを記録します。</li>
-<li><strong>classical：</strong>古典鍵交換だけを提示して TLS 1.3 で接続し、最小 TLS 1.3 の設定とハイブリッド鍵交換の必須化が別の条件であることを確かめます。</li>
-<li><strong>TLS 1.2：</strong>構築ガイドの e2e 手順で接続を試み、最小 TLS 1.3 の設定による拒否を、成功する TLS 1.3 接続と TLS アラートを使って確認します。</li>
+<section class="panel"><h2>App Service の受信 TLS で確かめること</h2><ul>
+<li><strong>ハイブリッド鍵交換：</strong>App Service が TLS 1.3 で <code>X25519MLKEM768</code> を選ぶか確認します。</li>
+<li><strong>最小 TLS：</strong>TLS 1.2 で接続を試み、実際の動作を Azure に設定した最小 TLS と照合します。</li>
+<li><strong>古典 TLS 1.3：</strong>最小 TLS が 1.3 でも App Service が古典鍵交換を受け付けるか確認します。</li>
 </ul></section>
 <section class="panel"><h2>検証する接続</h2><p>CLI で、App Service フロントエンドまでの TLS バージョンと鍵交換グループを確認します。</p></section>
-<section class="panel"><h2>記録した情報の読み方</h2><p>まず、証明書検証の結果、TLS バージョン、実際に選択された鍵交換グループを読みます。<code>X25519MLKEM768</code> は X25519 と ML-KEM-768 を組み合わせたハイブリッド鍵交換です。次に、HTTP の送信状況、ステータス、アプリ応答の UUID を同じ接続の記録として確認します。接続先・モード・最小 TLS の条件を揃えて CLI を実行し、保存した JSON の結果とページの期待結果を比較します。</p><p>接続に失敗した場合は、成功する接続を対照に、DNS・到達性・証明書・TLS アラートを順に確認して原因を切り分けます。PQC 移行を考える際は、今回比較する<strong>鍵交換</strong>に加え、データ暗号化とハッシュを定める<strong>暗号スイート</strong>、相手を認証する<strong>証明書署名</strong>をそれぞれ確認します。</p></section>
+<section class="panel"><h2>記録した情報の読み方</h2><p>まず、証明書検証の結果、TLS バージョン、実際に選択された鍵交換グループを読みます。<code>X25519MLKEM768</code> は X25519 と ML-KEM-768 を組み合わせたハイブリッド鍵交換です。補足の Go CLI では、HTTP の送信状況、ステータス、アプリ応答の UUID も同じ接続の記録として確認できます。接続先・接続方法・最小 TLS の条件を揃え、CLI の結果とページの期待結果を比較します。</p><p>接続に失敗した場合は、成功する接続を対照に、DNS・到達性・証明書・TLS アラートを順に確認して原因を切り分けます。PQC 移行を考える際は、今回比較する<strong>鍵交換</strong>に加え、データ暗号化とハッシュを定める<strong>暗号スイート</strong>、相手を認証する<strong>証明書署名</strong>をそれぞれ確認します。</p></section>
 </article>
 <article data-lang="en" hidden>
 <section class="panel"><h2>What we built</h2><p>As a step toward PQC migration and protection against future decryption, this lab provides a setup for checking hybrid key exchange on App Service inbound TLS. An inspector app on the worker returns request details and a UUID. The Go CLI records TLS details and the HTTP response from the same connection in JSON. The verification page shows commands and expected behavior for the selected conditions.</p></section>
-<section class="panel"><h2>What we want to verify</h2><ul>
-<li><strong>only:</strong> Offer hybrid <code>X25519MLKEM768</code>, then inspect the negotiated group and HTTP response. Also check that the CLI sends HTTP only after confirming hybrid negotiation.</li>
-<li><strong>preferred:</strong> Use default negotiation and record which key exchange group is actually selected.</li>
-<li><strong>classical:</strong> Offer only classical key exchange over TLS 1.3 to check the distinction between setting a TLS 1.3 minimum and requiring hybrid key exchange.</li>
-<li><strong>TLS 1.2:</strong> Use the build guide's e2e procedure to check rejection under a TLS 1.3 minimum, using successful TLS 1.3 connections as controls and inspecting the TLS alert.</li>
+<section class="panel"><h2>What we verify about App Service inbound TLS</h2><ul>
+<li><strong>Hybrid key exchange:</strong> Check whether App Service negotiates <code>X25519MLKEM768</code> on a TLS 1.3 connection.</li>
+<li><strong>Minimum TLS:</strong> Attempt a TLS 1.2 connection and compare what happens with the minimum version configured in Azure.</li>
+<li><strong>Classical TLS 1.3:</strong> Check whether App Service still accepts classical key exchange with a TLS 1.3 minimum.</li>
 </ul></section>
 <section class="panel"><h2>The connection we verify</h2><p>Use the CLI to check the TLS version and negotiated group up to the App Service front end.</p></section>
-<section class="panel"><h2>How to read the recorded data</h2><p>Start with certificate validation, the TLS version, and the actual negotiated group. <code>X25519MLKEM768</code> combines X25519 with ML-KEM-768 for hybrid key exchange. Next, inspect HTTP transmission, status, and the app's UUID as part of the same connection record. Run the CLI with matching target, mode, and minimum-TLS conditions, then compare the saved JSON with the page's expectations.</p><p>For a failed connection, use a successful connection as a control, then investigate DNS, reachability, certificates, and TLS alerts to identify the cause. When planning PQC migration, examine the <strong>key exchange</strong> compared here alongside the <strong>cipher suite</strong> for data encryption and hashing and the <strong>certificate signature</strong> used to authenticate the peer.</p></section>
+<section class="panel"><h2>How to read the recorded data</h2><p>Start with certificate validation, the TLS version, and the actual negotiated group. <code>X25519MLKEM768</code> combines X25519 with ML-KEM-768 for hybrid key exchange. The supplementary Go CLI also records HTTP transmission, status, and the app's UUID from the same connection. Match the target, connection method, and minimum TLS version, then compare CLI results with the page's expectations.</p><p>For a failed connection, use a successful connection as a control, then investigate DNS, reachability, certificates, and TLS alerts to identify the cause. When planning PQC migration, examine the <strong>key exchange</strong> compared here alongside the <strong>cipher suite</strong> for data encryption and hashing and the <strong>certificate signature</strong> used to authenticate the peer.</p></section>
 </article>
 <section class="panel"><h2>Sources</h2><p><a href="https://learn.microsoft.com/en-us/azure/app-service/overview-tls">Microsoft Learn · App Service TLS</a></p><p><a href="https://azure.github.io/AppService/2026/11/09/post-quantum-tls-app-service-azure-functions.html">App Service team · Post-quantum TLS</a></p><p><a href="https://azure.github.io/AppService/2026/12/10/app-service-ignite-2026-standup-recap.html">App Service team · Ignite 2026 Standup Recap (2026-12-10)</a></p></section>
 </main><footer data-i18n="footer"></footer></body></html>

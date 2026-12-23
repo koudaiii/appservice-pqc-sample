@@ -1,4 +1,6 @@
-export const scenarioIds = ["compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary"];
+export const scenarioIds = [
+  "compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary", "minimum-tls-version",
+];
 
 export function predict(conditions) {
   const { scenarioId, clientMode, minimumTLS, frontendHybrid } = conditions;

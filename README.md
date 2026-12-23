@@ -12,12 +12,11 @@
 
 | 問い | 設計上の判断 |
 |---|---|
-| 対応クライアントはどう接続するか | 対応フロントエンドとの接続で `X25519MLKEM768` を利用できます。通常のネゴシエーションでは選択グループを実測します |
-| TLS 1.3 で PQC を必須化できるか | できません。TLS 1.3 は古典鍵交換も許容します。最小 TLS / 暗号スイートの設定は PQC 必須化ではありません |
-| クライアントで PQC を必須化できるか | 管理下のクライアントなら、ハイブリッド以外では HTTP を送らず停止できます。失敗だけでは原因を証明できません |
-| 内部区間も PQC になるか | 外側の証拠からは判断できません。フロントエンド〜ワーカー間は別接続で、今回のハイブリッド対応の対象外です |
+| ハイブリッド鍵交換を受け付けるか | App Service への TLS 1.3 接続で `X25519MLKEM768` が選ばれたことを確認します |
+| 設定した最小 TLS が適用されるか | 最小 TLS 1.3 では TLS 1.2 が拒否されます。接続失敗だけでは拒否理由はわかりません |
+| 最小 TLS 1.3 でも古典鍵交換で接続できるか | TLS 1.3 は古典鍵交換も許容します。最小 TLS / 暗号スイートの設定は PQC 必須化ではありません |
 
-鍵交換・暗号スイート・証明書署名は別の要素です。HTTP 成功、TLS 1.3、転送ヘッダーだけでは PQC の証拠になりません。
+鍵交換・暗号スイート・証明書署名は別の要素です。HTTP 成功、TLS 1.3、転送ヘッダーだけでは PQC の証拠になりません。フロントエンド〜ワーカー間は別接続で、外部からの記録では判断できません。
 
 ## ローカルで試す
 
@@ -39,23 +38,23 @@ node backend/server.mjs
 
 ローカルアプリの HTTP は応答形式の確認専用です。実接続の検証には HTTPS と CLI を使います。検証方法ページは条件と期待結果の整理、コマンドの準備を行い、接続先への通信はしません。ページ内 JavaScript から鍵交換グループを指定・取得することはできません。
 
-## 自分の接続の証拠を採取する
+## App Service の受信 TLS を検証する
 
 所有または許可を得た、観測用アプリを配置済みの接続先だけを使用します。公開デモ URL の既定値はありません。
 
+検証方法ページで接続先・App Service に設定した最小 TLS・接続方法を指定します。生成された OpenSSL コマンドで TLS 接続を、curl で HTTP 応答を別々に確認します。TLS 情報と HTTP 応答を同一接続の記録として保存する場合は、補足の Go CLI を使います。以下はハイブリッド鍵交換の確認例です。
+
 ```bash
 go -C clients/go run . \
-  -url 'https://YOUR-APP.azurewebsites.net/api/inspect?scenario=client-requires-pqc' \
-  -mode only -scenario client-requires-pqc -declared-min-tls 1.3 \
+  -url 'https://YOUR-APP.azurewebsites.net/api/inspect?scenario=compatible-client' \
+  -mode only -scenario compatible-client -declared-min-tls 1.3 \
   -output evidence.json
 ```
 
-新しいファイル名を指定してください。`only` は TLS 1.3 とハイブリッドだけを提示し、証明書・鍵交換を確認してから HTTP を送ります。古典では再接続しません。`preferred` は既定のネゴシエーション、`classical` は古典のみの TLS 1.3、`tls12` は TLS 1.2 の比較用です。宣言した最小 TLS は Azure 設定の自動取得ではありません。
-
-検証方法ページで接続先・テーマ・クライアントの対応方式・最小 TLS を選び、生成された OpenSSL コマンドで TLS 接続を、curl で HTTP 応答を別々に確認します。TLS 情報と HTTP 応答を同一接続の記録として保存する場合は、補足の Go CLI を使います。
+新しい出力ファイル名を使い、`-declared-min-tls` は Azure 側の設定に合わせてください。Azure の設定を自動取得・変更するコマンドではありません。
 
 ```bash
-# Go と OpenSSL 3.5+ が必要。各 CLI モードを1回ずつ、追加で TLS プローブを実行
+# Go と OpenSSL 3.5+ が必要。App Service への複数の TLS 接続を比較
 bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
   --min-tls 1.3 --output-dir evidence-run
 ```

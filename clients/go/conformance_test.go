@@ -74,15 +74,18 @@ func TestOnlyControlMatrix(t *testing.T) {
 }
 
 func TestClassicalControlIsReachable(t *testing.T) {
-	for _, mode := range []string{"classical", "tls12"} {
-		t.Run(mode, func(t *testing.T) {
+	for _, control := range []struct{ mode, scenario string }{
+		{mode: "classical"},
+		{mode: "tls12", scenario: "minimum-tls-version"},
+	} {
+		t.Run(control.mode, func(t *testing.T) {
 			cfg := &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519}}
-			if mode == "tls12" {
+			if control.mode == "tls12" {
 				cfg.MinVersion, cfg.MaxVersion = tls.VersionTLS12, tls.VersionTLS12
 				cfg.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_RSA_WITH_AES_128_GCM_SHA256}
 			}
 			url, roots, requests := startControlServer(t, cfg)
-			r := probe(context.Background(), probeOptions{URL: url, Mode: mode, RootCAs: roots})
+			r := probe(context.Background(), probeOptions{URL: url, Mode: control.mode, ScenarioID: control.scenario, RootCAs: roots})
 			if !r.OK || requests.Load() != 1 {
 				t.Fatalf("negative control must itself be reachable: %+v", r)
 			}
