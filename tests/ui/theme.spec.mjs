@@ -42,7 +42,8 @@ test("the themed verification form stays keyboard-operable on mobile", async ({ 
   await expect(page.locator("#target")).toHaveCSS("outline-style", "solid");
   await page.keyboard.type("https://example.azurewebsites.net");
   await page.locator("#mode").selectOption("only");
-  await expect(page.locator("#command")).toContainText("-mode 'only'");
+  await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
+  await expect(page.locator("#go-command")).toContainText("-mode 'only'");
   const topic = page.locator("#topics button").first();
   await topic.focus();
   await page.keyboard.press("Enter");

@@ -52,7 +52,7 @@ go -C clients/go run . \
 
 Choose a new filename. `only` offers TLS 1.3 and hybrid key exchange only, validates the certificate and negotiated group before HTTP, and never reconnects classically. `preferred` uses default negotiation; `classical` uses classical TLS 1.3; `tls12` provides a TLS 1.2 comparison. The declared minimum is user input, not automatically retrieved Azure configuration.
 
-Select the target, topic, mode, and minimum TLS on the verification page, then run the generated command locally. Inspect TLS details and HTTP responses in the JSON saved by the CLI and compare them with the page's expectations.
+Select the target, topic, client capabilities, and minimum TLS on the verification page. Use the generated OpenSSL command to check TLS and curl to check HTTP on a separate connection. Use the supplementary Go CLI to save TLS details and the HTTP response from the same connection.
 
 ```bash
 # Requires Go and OpenSSL 3.5+. Runs each CLI mode once, plus TLS probes

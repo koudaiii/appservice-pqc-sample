@@ -164,13 +164,17 @@ summary { cursor: pointer; font-weight: 600; }
 .verification-settings .topics { gap: .5rem; margin-bottom: 1rem; }
 .verification-settings .topics button { width: 100%; justify-content: flex-start; text-align: left; padding-inline: 1rem; }
 .verification-settings .controls { grid-template-columns: minmax(0, 1fr); gap: 1rem; margin: 1rem 0 0; }
-.verification-settings #target-help { font-size: .8rem; }
+.verification-settings #target-help, .verification-settings #minimum-help { font-size: .8rem; }
+.verification-settings #minimum-help { margin: .5rem 0 0; }
 .verification-settings #target-error:empty { display: none; }
 .verification-results { min-width: 0; }
 .verification-results > .panel { margin: 0; padding: 1.25rem 0; }
+.verification-results h3 { font-size: 20px; margin: 1rem 0 .5rem; }
 .verification-results p { margin: .5rem 0 .75rem; }
 .verification-results #topology { margin: .5rem 0 .75rem; }
 .verification-results pre { margin-block: .75rem; padding: 1rem; }
+.verification-results #go-details { border-top: 1px solid var(--line-soft); padding-top: .75rem; }
+.verification-results #go-details > summary { min-height: 44px; padding-block: .5rem; }
 
 @media (max-width: 1099px) {
   .verification-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }

@@ -12,15 +12,48 @@ for (const lang of ["ja", "en"]) {
     await expect(page.locator("[data-scenario]")).toHaveCount(3);
     await expect(page.locator("#target")).toBeEmpty();
     await expect(page.locator("#target-error")).toBeEmpty();
-    await expect(page.locator("#command")).toContainText("https://your-app.azurewebsites.net/api/inspect?scenario=tls13-does-not-require-pqc");
-    await expect(page.locator("#command")).toContainText("-mode 'classical'");
+    await expect(page.locator("#command")).toContainText("-connect 'your-app.azurewebsites.net:443'");
+    await expect(page.locator("#http-command")).toContainText("https://your-app.azurewebsites.net/api/inspect?scenario=tls13-does-not-require-pqc");
+    await expect(page.locator("#go-command")).toContainText("-mode 'classical'");
     await page.locator("#mode").selectOption("only");
-    await expect(page.locator("#command")).toContainText("-mode 'only'");
+    await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
     await page.locator("#target").fill("https://demo.example");
-    await expect(page.locator("#command")).toContainText("https://demo.example/api/inspect");
+    await expect(page.locator("#command")).toContainText("-connect 'demo.example:443'");
     await page.locator("#target").fill("");
-    await expect(page.locator("#command")).toContainText("https://your-app.azurewebsites.net/api/inspect");
+    await expect(page.locator("#command")).toContainText("-connect 'your-app.azurewebsites.net:443'");
     await expect(page.locator("#target-error")).toBeEmpty();
+  });
+
+  test(`all client modes update the examples independently of server settings (${lang})`, async ({ page }) => {
+    await open(page, lang);
+    for (const [mode, protocol, groups] of [
+      ["only", "-tls1_3", "X25519MLKEM768"],
+      ["preferred", "-tls1_3", null],
+      ["classical", "-tls1_3", "X25519:prime256v1:secp384r1"],
+      ["tls12", "-tls1_2", null],
+    ]) {
+      await page.locator("#mode").selectOption(mode);
+      await expect(page.locator("#command")).toContainText(protocol);
+      if (groups) await expect(page.locator("#command")).toContainText(`-groups '${groups}'`);
+      else await expect(page.locator("#command")).not.toContainText("-groups");
+      await expect(page.locator("#go-command")).toContainText(`-mode '${mode}'`);
+      await expect(page.locator("#http-command")).toContainText("curl --silent --show-error");
+    }
+    const tls = await page.locator("#command").textContent();
+    await page.locator("#minimum").selectOption("1.2");
+    await expect(page.locator("#command")).toHaveText(tls);
+    await expect(page.locator("#go-command")).toContainText("-declared-min-tls '1.2'");
+  });
+
+  test(`same-connection Go capture is optional and keyboard accessible (${lang})`, async ({ page }) => {
+    await open(page, lang);
+    await expect(page.locator("#go-command")).toBeHidden();
+    await page.locator("#go-details summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#go-command")).toBeVisible();
+    await expect(page.locator("#go-command")).toContainText("go -C clients/go run .");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#go-command")).toBeHidden();
   });
 
   test(`split workspace keeps settings next to explanations while scrolling (${lang})`, async ({ page }) => {
@@ -40,7 +73,7 @@ for (const lang of ["ja", "en"]) {
     await expect(settings).toBeInViewport();
     expect((await settings.boundingBox()).y).toBeGreaterThanOrEqual(0);
     await page.locator("#mode").selectOption("only");
-    await expect(page.locator("#command")).toContainText("-mode 'only'");
+    await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
     await expect(page.locator("#cli-title")).toBeInViewport();
   });
 }
@@ -52,7 +85,7 @@ test("short desktop viewports keep every setting reachable beside the CLI", asyn
   await page.locator("#cli-title").scrollIntoViewIfNeeded();
   await page.locator("#frontend").scrollIntoViewIfNeeded();
   await expect(page.locator("#frontend")).toBeInViewport();
-  await page.locator("#minimum").focus();
+  await page.locator("#mode").focus();
   await page.keyboard.press("Tab");
   await expect(page.locator("#frontend")).toBeFocused();
   await page.locator("#frontend").selectOption("available");
@@ -90,18 +123,18 @@ for (const lang of ["ja", "en"]) {
     await expect(page.locator("h1")).toHaveText(lang === "ja" ? "PQC の検証方法" : "How to verify PQC");
     await expect(page.locator("#method-note")).toContainText(lang === "ja" ? "CLI" : "CLI");
     await expect(page.locator("#conditions-title")).toHaveText(lang === "ja"
-      ? "1. 検証条件を揃える" : "1. Match the verification conditions");
+      ? "検証条件" : "Verification conditions");
     await expect(page.locator("#cli-title")).toHaveText(lang === "ja"
-      ? "2. CLI で記録・検証する" : "2. Record and verify with the CLI");
+      ? "1 接続ずつ検証する方法" : "How to verify one connection at a time");
     await expect(page.locator("#send")).toHaveCount(0);
     await expect(page.locator("#browser-response")).toHaveCount(0);
-    await expect(page.locator("#command")).toContainText("-mode 'classical'");
-    await expect(page.locator("#command")).toContainText("https://demo.example/api/inspect?scenario=tls13-does-not-require-pqc");
-    await expect(page.locator("#command")).toContainText("-declared-min-tls '1.3'");
+    await expect(page.locator("#command")).toContainText("-groups 'X25519:prime256v1:secp384r1'");
+    await expect(page.locator("#http-command")).toContainText("https://demo.example/api/inspect?scenario=tls13-does-not-require-pqc");
+    await expect(page.locator("#go-command")).toContainText("-declared-min-tls '1.3'");
     await page.locator("#mode").selectOption("only");
     await page.locator("#frontend").selectOption("available");
     await expect(page.locator("#topology")).toContainText("X25519MLKEM768");
-    await expect(page.locator("#command")).toContainText("-mode 'only'");
+    await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
     await expect(page.locator('[data-scenario="worker-boundary"]')).toHaveCount(0);
     await expect(page.locator("#e2e")).toHaveCount(0);
     await expect(page.locator("#topology")).toContainText(lang === "ja" ? "観測用アプリ" : "inspector app");
@@ -133,7 +166,9 @@ test("unsupported origins do not generate executable CLI commands", async ({ pag
   await open(page);
   for (const target of ["http://demo.example", "https://user:secret@demo.example", "https://demo.example/?token=x"]) {
     await page.locator("#target").fill(target);
-    await expect(page.locator("#command")).not.toContainText("go -C");
+    await expect(page.locator("#command")).not.toContainText("openssl s_client");
+    await expect(page.locator("#http-command")).not.toContainText("curl ");
+    await expect(page.locator("#go-command")).not.toContainText("go -C");
     await expect(page.locator("#target-error")).not.toBeEmpty();
   }
 });

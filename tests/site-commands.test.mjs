@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildCommands } from "../site/assets/commands.mjs";
+
+const base = {
+  origin: "https://demo.example", scenarioId: "tls13-does-not-require-pqc",
+  clientMode: "classical", minimumTLS: "1.3",
+};
+
+for (const [clientMode, protocol, groups] of [
+  ["only", "-tls1_3", "X25519MLKEM768"],
+  ["preferred", "-tls1_3", null],
+  ["classical", "-tls1_3", "X25519:prime256v1:secp384r1"],
+  ["tls12", "-tls1_2", null],
+]) {
+  test(`commands preserve ${clientMode} TLS and capture conditions`, () => {
+    const {tls, http, go} = buildCommands({...base, clientMode});
+    assert.match(tls, /^openssl s_client /);
+    assert.ok(tls.includes("-connect 'demo.example:443'"));
+    assert.ok(tls.includes("-servername 'demo.example'"));
+    assert.ok(tls.includes("-verify_hostname 'demo.example'"));
+    assert.ok(tls.includes("-verify_return_error"));
+    assert.ok(tls.includes(protocol));
+    if (groups) assert.ok(tls.includes(`-groups '${groups}'`));
+    else assert.doesNotMatch(tls, /-groups/);
+    assert.match(tls, /<\/dev\/null$/);
+    assert.match(http, /^curl --silent --show-error --max-time 20/);
+    assert.ok(http.includes("--output observed.json"));
+    assert.ok(http.includes("--write-out 'HTTP %{http_code}\\n'"));
+    assert.ok(http.includes("'https://demo.example/api/inspect?scenario=tls13-does-not-require-pqc'"));
+    assert.doesNotMatch(http, /--insecure|--curves|--tls/);
+    assert.ok(go.includes(`-mode '${clientMode}'`));
+    assert.ok(go.includes("-scenario 'tls13-does-not-require-pqc' -declared-min-tls '1.3'"));
+    assert.ok(go.includes("-output evidence.json"));
+  });
+}
+
+test("custom ports and scenario changes reach each command", () => {
+  const {tls, http, go} = buildCommands({...base, origin: "https://demo.example:8443/", scenarioId: "client-requires-pqc"});
+  assert.ok(tls.includes("-connect 'demo.example:8443'"));
+  assert.ok(tls.includes("-verify_hostname 'demo.example'"));
+  for (const command of [http, go]) {
+    assert.ok(command.includes("'https://demo.example:8443/api/inspect?scenario=client-requires-pqc'"));
+  }
+});
+
+test("IP literals verify certificate IP identities without DNS SNI", () => {
+  for (const [origin, address, identity] of [
+    ["https://127.0.0.1:8443", "127.0.0.1:8443", "127.0.0.1"],
+    ["https://[::1]:8443", "[::1]:8443", "::1"],
+  ]) {
+    const {tls} = buildCommands({...base, origin});
+    assert.ok(tls.includes(`-connect '${address}'`));
+    assert.ok(tls.includes(`-verify_ip '${identity}'`));
+    assert.doesNotMatch(tls, /-servername|-verify_hostname/);
+  }
+});
+
+test("origins containing apostrophes stay shell quoted", () => {
+  const {tls, http, go} = buildCommands({...base, origin: "https://o'brien.example"});
+  assert.ok(tls.includes("-connect 'o'\\''brien.example:443'"));
+  for (const command of [http, go]) {
+    assert.ok(command.includes("'https://o'\\''brien.example/api/inspect?scenario=tls13-does-not-require-pqc'"));
+  }
+});
+
+test("server policy changes affect declared Go conditions, not client TLS flags", () => {
+  const before = buildCommands(base);
+  for (const minimumTLS of ["1.2", "unknown"]) {
+    const after = buildCommands({...base, minimumTLS});
+    assert.equal(after.tls, before.tls);
+    assert.equal(after.http, before.http);
+    assert.ok(after.go.includes(`-declared-min-tls '${minimumTLS}'`));
+  }
+});
+
+test("unsupported origins and conditions do not produce commands", () => {
+  for (const origin of ["", "http://demo.example", "https://user:secret@demo.example", "https://demo.example/path", "https://demo.example/?token=x", "https://demo.example/#fragment"]) {
+    assert.throws(() => buildCommands({...base, origin}), origin);
+  }
+  for (const change of [{clientMode: "other"}, {minimumTLS: "2.0"}, {scenarioId: "other"}]) {
+    assert.throws(() => buildCommands({...base, ...change}));
+  }
+});

@@ -6,7 +6,7 @@
 
 ## ラボの構成と観測境界
 
-`site/` は選択した条件の期待結果と Go CLI コマンドを表示する。図は選択条件に追従するが Azure の設定は変更しない。`backend/` はリクエスト情報を返すだけで、元のクライアントの鍵交換は観測できない。Go CLI が証明書を検証した同一接続で TLS とアプリ応答を記録する。記録した JSON の TLS 情報と HTTP 応答を手元で確認する。
+`site/` は選択した条件の期待結果と、TLS 確認用の OpenSSL、別接続の HTTP 確認用の curl コマンドを表示する。同一接続を記録する Go CLI は補足として掲載する。図は選択条件に追従するが Azure の設定は変更しない。`backend/` はリクエスト情報を返すだけで、元のクライアントの鍵交換は観測できない。Go CLI が証明書を検証した同一接続で TLS とアプリ応答を記録する。記録した JSON の TLS 情報と HTTP 応答を手元で確認する。
 
 `GET /api/inspect` は `schemaVersion: 1`、UUID `requestId`、UTC `receivedAt`、`method`、`path`、許可された `query` / `headers`、公開用 `instance`、`tlsObservation: "unavailable-at-worker"` を返す。他の GET は HTML、HEAD は本文なし、`/healthz` はヘルスチェック、OPTIONS は限定的な CORS、その他は 405。Authorization / Cookie / API キー / クライアント IP / 内部環境変数は反射しない。ダミー値だけを使用する。
 
