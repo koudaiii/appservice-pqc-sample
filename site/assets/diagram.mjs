@@ -15,9 +15,13 @@ export function renderTopology(container, conditions, lang) {
     parent.append(element);
     return element;
   }
-  node("title", {id: "topology-title"}, t("diagramPrediction"));
-  node("desc", {id: "topology-description"}, `${t("clientNode")} → ${t("frontendNode")} (${t("termination")}) → ${t("workerNode")}. ${t("measurementScope")}`);
   const external = predict({...conditions, scenarioId: "compatible-client"});
+  const rejected = external.connection === "rejected";
+  const description = `${t("clientNode")} → ${t("frontendNode")} (${t("termination")}) → ${t("workerNode")}. ${t("measurementScope")}`;
+  node("title", {id: "topology-title"}, t("diagramPrediction"));
+  node("desc", {id: "topology-description"}, rejected
+    ? `${description} ${t("rejected")}: ${t("requestNotSent")}.`
+    : description);
   const group = external.group === "hybrid" ? "TLS 1.3 / X25519MLKEM768"
     : external.group === "classical" ? conditions.clientMode === "tls12" ? "TLS 1.2 / classical" : "TLS 1.3 / X25519, P-256"
       : t(external.connection);
@@ -25,15 +29,23 @@ export function renderTopology(container, conditions, lang) {
   for (const [x, width, title, detail] of [
     [20, 200, t("clientNode"), t(conditions.clientMode)],
     [370, 240, t("frontendNode"), t("termination")],
-    [760, 200, t("workerNode"), t("workerResponse")],
+    [760, 200, t("workerNode"), t(rejected ? "requestNotSent" : "workerResponse")],
   ]) {
     node("rect", {x, y: 70, width, height: 80, rx: 9, fill: "white", stroke: "#7b98ae"});
     node("text", {x: x + width / 2, y: 101, "text-anchor": "middle", class: "node-title"}, title);
     node("text", {x: x + width / 2, y: 128, "text-anchor": "middle", class: "node-detail"}, detail);
   }
-  node("path", {d: "M224 110h138m-10-6 10 6-10 6M614 110h138m-10-6 10 6-10 6",
-    fill: "none", stroke: "#476e8a", "stroke-width": 2, "stroke-dasharray": external.connection === "rejected" ? "5 4" : "none"});
+  node("path", {d: rejected ? "M224 110h123" : "M224 110h138m-10-6 10 6-10 6", fill: "none",
+    stroke: rejected ? "#8a352d" : "#476e8a", "stroke-width": 2, "stroke-dasharray": rejected ? "5 4" : "none"});
   node("text", {x: 295, y: 55, "text-anchor": "middle", class: "edge-label"}, group);
-  node("text", {x: 685, y: 55, "text-anchor": "middle", class: "edge-label"}, t("requestForwarding"));
+  if (rejected) {
+    const stop = node("g", {id: "tls-stop", transform: "translate(347 110)", "aria-hidden": "true"});
+    node("circle", {r: 13, fill: "#8a352d"}, undefined, stop);
+    node("path", {d: "M-4 -4l8 8m-8 0 8-8", fill: "none", stroke: "white", "stroke-width": 2.5, "stroke-linecap": "round"}, undefined, stop);
+  } else {
+    const forwarding = node("g", {id: "request-forwarding"});
+    node("path", {d: "M614 110h138m-10-6 10 6-10 6", fill: "none", stroke: "#476e8a", "stroke-width": 2}, undefined, forwarding);
+    node("text", {x: 685, y: 55, "text-anchor": "middle", class: "edge-label"}, t("requestForwarding"), forwarding);
+  }
   container.replaceChildren(svg);
 }

@@ -12,12 +12,11 @@ This diagram describes documented boundaries, not measurements. Inbound hybrid k
 
 | Question | Implication |
 |---|---|
-| How do compatible clients connect? | Compatible front ends can negotiate `X25519MLKEM768`. Inspect the actual group when using default negotiation |
-| Does TLS 1.3 require PQC? | No. TLS 1.3 permits classical key exchange. Minimum TLS and cipher suite settings do not enforce PQC |
-| Can clients require PQC? | Managed clients can stop before sending HTTP if hybrid negotiation fails. Failure alone does not establish its cause |
-| Does PQC extend to the worker? | Inbound evidence cannot establish this. The worker hop is a separate connection, outside this hybrid rollout |
+| Does App Service accept hybrid key exchange? | Check whether a TLS 1.3 connection to App Service negotiates `X25519MLKEM768` |
+| Is the minimum TLS version enforced? | A TLS 1.3 minimum rejects TLS 1.2. A failed connection alone does not establish the reason |
+| Does a TLS 1.3 minimum still allow classical key exchange? | TLS 1.3 permits classical key exchange. Minimum TLS and cipher suite settings do not enforce PQC |
 
-Key exchange, cipher suites, and certificate signatures are distinct. An HTTP success, TLS 1.3, or a forwarded header is not PQC evidence.
+Key exchange, cipher suites, and certificate signatures are distinct. An HTTP success, TLS 1.3, or a forwarded header is not PQC evidence. The worker hop is a separate connection that inbound observations cannot verify.
 
 ## Run locally
 
@@ -39,23 +38,23 @@ node backend/server.mjs
 
 Local HTTP only demonstrates application responses. Use HTTPS and the CLI for real connection checks. The verification page organizes conditions and expectations and prepares commands; it never sends requests to your target. Page JavaScript cannot select or inspect the TLS group.
 
-## Capture your connection
+## Verify inbound TLS on App Service
 
 Use only an owned or authorized target with the inspector deployed. There is no default public demo endpoint.
 
+Set the target, App Service minimum TLS version, and connection method on the verification page. Use the generated OpenSSL command to check TLS and curl to check HTTP on a separate connection. Use the supplementary Go CLI to save both results from the same connection. For example, to check hybrid key exchange:
+
 ```bash
 go -C clients/go run . \
-  -url 'https://YOUR-APP.azurewebsites.net/api/inspect?scenario=client-requires-pqc' \
-  -mode only -scenario client-requires-pqc -declared-min-tls 1.3 \
+  -url 'https://YOUR-APP.azurewebsites.net/api/inspect?scenario=compatible-client' \
+  -mode only -scenario compatible-client -declared-min-tls 1.3 \
   -output evidence.json
 ```
 
-Choose a new filename. `only` offers TLS 1.3 and hybrid key exchange only, validates the certificate and negotiated group before HTTP, and never reconnects classically. `preferred` uses default negotiation; `classical` uses classical TLS 1.3; `tls12` provides a TLS 1.2 comparison. The declared minimum is user input, not automatically retrieved Azure configuration.
-
-Select the target, topic, client capabilities, and minimum TLS on the verification page. Use the generated OpenSSL command to check TLS and curl to check HTTP on a separate connection. Use the supplementary Go CLI to save TLS details and the HTTP response from the same connection.
+Choose a new output filename and match `-declared-min-tls` to the Azure setting. This command does not read or change Azure settings.
 
 ```bash
-# Requires Go and OpenSSL 3.5+. Runs each CLI mode once, plus TLS probes
+# Requires Go and OpenSSL 3.5+. Compares multiple TLS connections to App Service
 bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
   --min-tls 1.3 --output-dir evidence-run
 ```

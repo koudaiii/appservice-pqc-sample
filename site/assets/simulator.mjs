@@ -1,14 +1,20 @@
-import { predict, scenarioIds } from "./scenarios.mjs";
+import { predict } from "./scenarios.mjs";
 import { buildCommands } from "./commands.mjs";
-import { currentLanguage as lang, translate, scenarioLabel } from "./i18n.mjs";
+import { currentLanguage as lang, translate } from "./i18n.mjs";
 import { renderTopology } from "./diagram.mjs";
 
 const t = key => translate(lang, key);
 const $ = id => document.getElementById(id);
-let scenarioId = "tls13-does-not-require-pqc";
+const scenariosByMethod = {
+  only: "compatible-client",
+  classical: "tls13-does-not-require-pqc",
+  tls12: "minimum-tls-version",
+};
 function update() {
-  const model = {scenarioId, clientMode: $("mode").value, minimumTLS: $("minimum").value,
-    frontendHybrid: $("frontend").value};
+  const clientMode = $("connection-method").value;
+  const scenarioId = scenariosByMethod[clientMode];
+  const model = {scenarioId, clientMode, minimumTLS: $("minimum").value,
+    frontendHybrid: "unknown"};
   const prediction = predict(model);
   $("prediction").textContent = t(prediction.connection);
   $("prediction").dataset.status = prediction.connection;
@@ -26,20 +32,6 @@ function update() {
     $(id).textContent = commands ? commands[key] : t("invalidTarget");
   }
 }
-for (const id of scenarioIds.filter(id => id !== "worker-boundary")) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.dataset.scenario = id;
-  button.textContent = scenarioLabel(lang, id);
-  button.setAttribute("aria-pressed", String(id === scenarioId));
-  button.addEventListener("click", () => {
-    scenarioId = id;
-    $("mode").value = id === "tls13-does-not-require-pqc" ? "classical" : "only";
-    for (const sibling of $("topics").children) sibling.setAttribute("aria-pressed", String(sibling === button));
-    update();
-  });
-  $("topics").append(button);
-}
-for (const id of ["target", "mode", "minimum", "frontend"]) $(id).addEventListener("input", update);
+for (const id of ["target", "minimum", "connection-method"]) $(id).addEventListener("input", update);
 
 update();

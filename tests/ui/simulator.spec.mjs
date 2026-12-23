@@ -2,20 +2,18 @@ import { test, expect } from "@playwright/test";
 
 async function open(page, lang = "ja") {
   await page.goto(`/simulator.html?lang=${lang}`);
-  await expect(page.locator("[data-scenario]")).toHaveCount(3);
+  await expect(page.locator("#command")).toContainText("openssl s_client");
   await page.locator("#target").fill("https://demo.example");
 }
 
 for (const lang of ["ja", "en"]) {
   test(`empty origins show an editable command example (${lang})`, async ({ page }) => {
     await page.goto(`/simulator.html?lang=${lang}`);
-    await expect(page.locator("[data-scenario]")).toHaveCount(3);
     await expect(page.locator("#target")).toBeEmpty();
     await expect(page.locator("#target-error")).toBeEmpty();
     await expect(page.locator("#command")).toContainText("-connect 'your-app.azurewebsites.net:443'");
-    await expect(page.locator("#http-command")).toContainText("https://your-app.azurewebsites.net/api/inspect?scenario=tls13-does-not-require-pqc");
-    await expect(page.locator("#go-command")).toContainText("-mode 'classical'");
-    await page.locator("#mode").selectOption("only");
+    await expect(page.locator("#http-command")).toContainText("https://your-app.azurewebsites.net/api/inspect?scenario=compatible-client");
+    await expect(page.locator("#go-command")).toContainText("-mode 'only'");
     await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
     await page.locator("#target").fill("https://demo.example");
     await expect(page.locator("#command")).toContainText("-connect 'demo.example:443'");
@@ -24,25 +22,25 @@ for (const lang of ["ja", "en"]) {
     await expect(page.locator("#target-error")).toBeEmpty();
   });
 
-  test(`all client modes update the examples independently of server settings (${lang})`, async ({ page }) => {
+  test(`the connection method chooses the Azure TLS probe (${lang})`, async ({ page }) => {
     await open(page, lang);
-    for (const [mode, protocol, groups] of [
-      ["only", "-tls1_3", "X25519MLKEM768"],
-      ["preferred", "-tls1_3", null],
-      ["classical", "-tls1_3", "X25519:prime256v1:secp384r1"],
-      ["tls12", "-tls1_2", null],
+    const method = page.getByLabel(lang === "ja" ? "接続方法" : "Connection method", { exact: true });
+    await expect(method.locator("option")).toHaveText(lang === "ja"
+      ? ["TLS 1.3・ハイブリッド対応", "TLS 1.3・古典のみ", "TLS 1.2"]
+      : ["TLS 1.3, hybrid", "TLS 1.3, classical only", "TLS 1.2"]);
+    for (const [mode, scenario, protocol, groups] of [
+      ["only", "compatible-client", "-tls1_3", "X25519MLKEM768"],
+      ["classical", "tls13-does-not-require-pqc", "-tls1_3", "X25519:prime256v1:secp384r1"],
+      ["tls12", "minimum-tls-version", "-tls1_2", null],
     ]) {
-      await page.locator("#mode").selectOption(mode);
+      await method.selectOption(mode);
       await expect(page.locator("#command")).toContainText(protocol);
       if (groups) await expect(page.locator("#command")).toContainText(`-groups '${groups}'`);
       else await expect(page.locator("#command")).not.toContainText("-groups");
       await expect(page.locator("#go-command")).toContainText(`-mode '${mode}'`);
-      await expect(page.locator("#http-command")).toContainText("curl --silent --show-error");
+      await expect(page.locator("#http-command")).toContainText(`https://demo.example/api/inspect?scenario=${scenario}`);
     }
-    const tls = await page.locator("#command").textContent();
-    await page.locator("#minimum").selectOption("1.2");
-    await expect(page.locator("#command")).toHaveText(tls);
-    await expect(page.locator("#go-command")).toContainText("-declared-min-tls '1.2'");
+    await expect(page.locator("#mode, #frontend, #topics, #topics-title")).toHaveCount(0);
   });
 
   test(`same-connection Go capture is optional and keyboard accessible (${lang})`, async ({ page }) => {
@@ -72,23 +70,65 @@ for (const lang of ["ja", "en"]) {
     await page.locator("#cli-title").scrollIntoViewIfNeeded();
     await expect(settings).toBeInViewport();
     expect((await settings.boundingBox()).y).toBeGreaterThanOrEqual(0);
-    await page.locator("#mode").selectOption("only");
-    await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
+    await page.locator("#connection-method").selectOption("classical");
+    await expect(page.locator("#command")).toContainText("-groups 'X25519:prime256v1:secp384r1'");
     await expect(page.locator("#cli-title")).toBeInViewport();
   });
 }
+
+test("the Azure minimum TLS changes the expectation, not the TLS 1.2 probe", async ({ page }) => {
+  await open(page);
+  await page.locator("#connection-method").selectOption("tls12");
+  const command = page.locator("#command");
+  await expect(command).toContainText("-tls1_2");
+  const tls = await command.textContent();
+  for (const [minimum, expectation] of [["1.3", "rejected"], ["1.2", "accepted"], ["unknown", "conditional"]]) {
+    await page.locator("#minimum").selectOption(minimum);
+    await expect(page.locator("#prediction")).toHaveAttribute("data-status", expectation);
+    await expect(command).toHaveText(tls);
+    await expect(page.locator("#go-command")).toContainText(`-declared-min-tls '${minimum}'`);
+  }
+});
+
+test("the diagram marks a predicted TLS rejection before HTTP forwarding", async ({ page }) => {
+  await open(page);
+  const diagram = page.locator("#topology");
+  const stop = diagram.locator("#tls-stop");
+  await expect(stop).toHaveCount(0);
+  await page.locator("#connection-method").selectOption("tls12");
+  await expect(stop).toBeVisible();
+  await expect(diagram.locator("#request-forwarding")).toHaveCount(0);
+  await expect(diagram.locator("desc")).toContainText("HTTP 未送信");
+
+  for (const minimum of ["unknown", "1.2"]) {
+    await page.locator("#minimum").selectOption(minimum);
+    await expect(stop).toHaveCount(0);
+    await expect(diagram.locator("#request-forwarding")).toBeVisible();
+  }
+});
+
+test("the updated simulator works when earlier module URLs are cached", async ({ page }) => {
+  await page.route(/\/assets\/(?:simulator|i18n|scenarios|diagram)\.mjs$/, route => route.fulfill({
+    contentType: "text/javascript",
+    body: "export {};",
+  }));
+  await open(page, "en");
+  await expect(page.locator("#minimum-help")).toContainText("configured in Azure");
+  await page.locator("#connection-method").selectOption("tls12");
+  await expect(page.locator("#command")).toContainText("-tls1_2");
+});
 
 test("short desktop viewports keep every setting reachable beside the CLI", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 560 });
   await open(page, "en");
   await expect(page.locator(".verification-settings")).toBeVisible();
   await page.locator("#cli-title").scrollIntoViewIfNeeded();
-  await page.locator("#frontend").scrollIntoViewIfNeeded();
-  await expect(page.locator("#frontend")).toBeInViewport();
-  await page.locator("#mode").focus();
+  await page.locator("#connection-method").scrollIntoViewIfNeeded();
+  await expect(page.locator("#connection-method")).toBeInViewport();
+  await page.locator("#minimum").focus();
   await page.keyboard.press("Tab");
-  await expect(page.locator("#frontend")).toBeFocused();
-  await page.locator("#frontend").selectOption("available");
+  await expect(page.locator("#connection-method")).toBeFocused();
+  await page.locator("#connection-method").selectOption("tls12");
   await expect(page.locator("#cli-title")).toBeInViewport();
   const bounds = await page.locator(".verification-settings").boundingBox();
   expect(bounds.y).toBeGreaterThanOrEqual(0);
@@ -104,8 +144,8 @@ for (const width of [390, 1024]) {
     const left = await settings.boundingBox();
     const right = await page.locator(".verification-results").boundingBox();
     expect(left.y + left.height).toBeLessThanOrEqual(right.y);
-    await page.locator("#frontend").scrollIntoViewIfNeeded();
-    await expect(page.locator("#frontend")).toBeInViewport();
+    await page.locator("#connection-method").scrollIntoViewIfNeeded();
+    await expect(page.locator("#connection-method")).toBeInViewport();
     await page.locator("#target").fill(`https://${"long".repeat(12)}.example`);
     await expect(page.locator("#command")).toContainText("longlong");
     await page.locator("#command").scrollIntoViewIfNeeded();
@@ -128,14 +168,11 @@ for (const lang of ["ja", "en"]) {
       ? "1 接続ずつ検証する方法" : "How to verify one connection at a time");
     await expect(page.locator("#send")).toHaveCount(0);
     await expect(page.locator("#browser-response")).toHaveCount(0);
-    await expect(page.locator("#command")).toContainText("-groups 'X25519:prime256v1:secp384r1'");
-    await expect(page.locator("#http-command")).toContainText("https://demo.example/api/inspect?scenario=tls13-does-not-require-pqc");
-    await expect(page.locator("#go-command")).toContainText("-declared-min-tls '1.3'");
-    await page.locator("#mode").selectOption("only");
-    await page.locator("#frontend").selectOption("available");
-    await expect(page.locator("#topology")).toContainText("X25519MLKEM768");
     await expect(page.locator("#command")).toContainText("-groups 'X25519MLKEM768'");
-    await expect(page.locator('[data-scenario="worker-boundary"]')).toHaveCount(0);
+    await expect(page.locator("#http-command")).toContainText("https://demo.example/api/inspect?scenario=compatible-client");
+    await expect(page.locator("#go-command")).toContainText("-declared-min-tls '1.3'");
+    await expect(page.locator("#prediction")).toHaveAttribute("data-status", "conditional");
+    await expect(page.locator("#rationale")).toContainText("X25519MLKEM768");
     await expect(page.locator("#e2e")).toHaveCount(0);
     await expect(page.locator("#topology")).toContainText(lang === "ja" ? "観測用アプリ" : "inspector app");
     await expect(page.locator("#topology")).not.toContainText("E2E");
@@ -153,10 +190,10 @@ test("preparing CLI checks never sends target requests", async ({ page }) => {
     return route.abort();
   });
   await open(page);
-  await page.locator("#mode").selectOption("preferred");
+  await page.locator("#connection-method").selectOption("tls12");
   await page.locator("#minimum").selectOption("1.2");
-  await page.locator('[data-scenario="compatible-client"]').click();
-  await page.locator('[data-scenario="tls13-does-not-require-pqc"]').click();
+  await page.locator("#connection-method").selectOption("only");
+  await page.locator("#connection-method").selectOption("classical");
   await page.locator("#minimum").selectOption("1.3");
   await expect(page.locator("#send")).toHaveCount(0);
   expect(requests).toEqual([]);

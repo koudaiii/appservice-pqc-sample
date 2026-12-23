@@ -37,7 +37,7 @@ func validateOptions(opts probeOptions) error {
 		return errors.New("mode must be only, preferred, classical or tls12")
 	}
 	switch opts.ScenarioID {
-	case "", "compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary":
+	case "", "compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary", "minimum-tls-version":
 	default:
 		return errors.New("unknown scenario identifier")
 	}
