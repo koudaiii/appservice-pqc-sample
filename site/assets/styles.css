@@ -135,8 +135,6 @@ footer {
   color: var(--muted);
   font-size: .88rem;
 }
-details { margin-top: 1.5rem; }
-summary { cursor: pointer; font-weight: 600; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 [hidden] { display: none !important; }
 
@@ -169,8 +167,7 @@ summary { cursor: pointer; font-weight: 600; }
 .verification-results p { margin: .5rem 0 .75rem; }
 .verification-results #topology { margin: .5rem 0 .75rem; }
 .verification-results pre { margin-block: .75rem; padding: 1rem; }
-.verification-results #go-details { border-top: 1px solid var(--line-soft); padding-top: .75rem; }
-.verification-results #go-details > summary { min-height: 44px; padding-block: .5rem; }
+.verification-results .go-supplement { border-top: 1px solid var(--line-soft); margin-top: 1.5rem; padding-top: .75rem; }
 
 @media (max-width: 1099px) {
   .verification-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
