@@ -43,15 +43,14 @@ for (const lang of ["ja", "en"]) {
     await expect(page.locator("#mode, #frontend, #topics, #topics-title")).toHaveCount(0);
   });
 
-  test(`same-connection Go capture is optional and keyboard accessible (${lang})`, async ({ page }) => {
-    await open(page, lang);
-    await expect(page.locator("#go-command")).toBeHidden();
-    await page.locator("#go-details summary").focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#go-command")).toBeVisible();
-    await expect(page.locator("#go-command")).toContainText("go -C clients/go run .");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#go-command")).toBeHidden();
+  test(`same-connection Go command is visible on page load (${lang})`, async ({ page }) => {
+    await page.goto(`/simulator.html?lang=${lang}`);
+    const command = page.locator("#go-command");
+    await expect(command).toBeVisible();
+    await expect(command).toContainText("go -C clients/go run .");
+    await expect(page.getByRole("heading", { name: lang === "ja"
+      ? "同一接続の記録（補足：Go CLI）"
+      : "Record the same connection (optional: Go CLI)" })).toBeVisible();
   });
 
   test(`split workspace keeps settings next to explanations while scrolling (${lang})`, async ({ page }) => {
