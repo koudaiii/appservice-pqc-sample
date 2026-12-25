@@ -57,21 +57,24 @@ node backend/server.mjs
 検証方法ページで接続先・App Service に設定した最小 TLS・接続方法を指定します。生成された OpenSSL コマンドで TLS 接続を、curl で HTTP 応答を別々に確認します。TLS 情報と HTTP 応答を同一接続の記録として保存する場合は、補足の Go CLI を使います。以下はハイブリッド鍵交換の確認例です。
 
 ```bash
+run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
+printf 'Output directory: %s\n' "$run_dir" &&
 go -C clients/go run . \
   -url 'https://YOUR-APP.azurewebsites.net/api/inspect?scenario=compatible-client' \
   -mode only -scenario compatible-client -declared-min-tls 1.3 \
-  -output evidence.json
+  -output "$run_dir/evidence.json"
 ```
 
-新しい出力ファイル名を使い、`-declared-min-tls` は Azure 側の設定に合わせてください。Azure の設定を自動取得・変更するコマンドではありません。
+`-declared-min-tls` は Azure 側の設定に合わせてください。このコマンドは Azure の設定を自動取得・変更しません。記録は実行ごとに `/tmp` の新しい日付・時刻付きディレクトリに保存されるため、リポジトリには入りません。
 
 ```bash
 # Go と OpenSSL 3.5+ が必要。App Service への複数の TLS 接続を比較
+run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
 bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
-  --min-tls 1.3 --output-dir evidence-run
+  --min-tls 1.3 --output-dir "$run_dir/evidence"
 ```
 
-新規ディレクトリに JSON・標準出力・エラー・`summary.json` を保存します。終了 0 は手順の観測が揃ったこと、1 は不足・実行異常、2 は前提不足です。古典 TLS 1.3 の成功は PQC 必須化の反証であり、TLS ポリシー違反ではありません。単なる失敗を意図的な拒否と解釈しません。
+実行ごとに新しい保存先に JSON・標準出力・エラー・`summary.json` を保存します。長期保存が必要な記録は、リポジトリ外の永続的な場所へ移してください。終了 0 は手順の観測が揃ったこと、1 は不足・実行異常、2 は前提不足です。古典 TLS 1.3 の成功は PQC 必須化の反証であり、TLS ポリシー違反ではありません。単なる失敗を意図的な拒否と解釈しません。
 
 最小 TLS 1.3 の拒否確認は受信した `protocol_version` alert を必要とし、ローカル設定エラーやタイムアウトは保留します。alert 自体は相手認証前の観測です。`tlsPolicyVerified` は申告した条件との照合であり、Azure 設定の取得・認証ではありません。
 
@@ -86,8 +89,9 @@ bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
   --resource-group rg-appsvc-pqc --location japanwest
 
 # deploy が表示した App の URL に置き換えて実測（Go 1.25+、OpenSSL 3.5+）
+run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
 bash scripts/e2e.sh --url https://YOUR-APP-HOST \
-  --min-tls 1.3 --output-dir evidence-run
+  --min-tls 1.3 --output-dir "$run_dir/evidence"
 
 # グループ内の全リソースを表示し、グループ名を入力した場合だけ削除
 ./scripts/cleanup --subscription YOUR-SUBSCRIPTION-ID \
@@ -110,7 +114,7 @@ CI は Azure 接続なしで動きます。Pages ワークフローは `main` �
 | `script/` | ローカル起動・テスト、既存の配置・削除コマンド |
 | `scripts/` | Azure 環境の作成・削除、証拠採取、OpenSSL プローブ、ローカル適合テスト |
 | `clients/python/` | 既存の補助クライアント。Python 3.15+ / OpenSSL 3.5+ が必要。同一接続の v1 証拠は Go を使用 |
-| `docs/` | [詳細設計](docs/design.md)、[証拠のスキーマ](docs/contracts/evidence-v1.schema.json)、承認済み設計・計画 |
+| `docs/` | [詳細設計](docs/design.md)、[証拠のスキーマ](docs/contracts/evidence-v1.schema.json) |
 
 ```bash
 npm ci

@@ -57,21 +57,24 @@ Use only an owned or authorized target with the inspector deployed. There is no 
 Set the target, App Service minimum TLS version, and connection method on the verification page. Use the generated OpenSSL command to check TLS and curl to check HTTP on a separate connection. Use the supplementary Go CLI to save both results from the same connection. For example, to check hybrid key exchange:
 
 ```bash
+run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
+printf 'Output directory: %s\n' "$run_dir" &&
 go -C clients/go run . \
   -url 'https://YOUR-APP.azurewebsites.net/api/inspect?scenario=compatible-client' \
   -mode only -scenario compatible-client -declared-min-tls 1.3 \
-  -output evidence.json
+  -output "$run_dir/evidence.json"
 ```
 
-Choose a new output filename and match `-declared-min-tls` to the Azure setting. This command does not read or change Azure settings.
+Match `-declared-min-tls` to the Azure setting. This command does not read or change Azure settings. Each run saves its record in a new timestamped directory under `/tmp`, outside the repository.
 
 ```bash
 # Requires Go and OpenSSL 3.5+. Compares multiple TLS connections to App Service
+run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
 bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
-  --min-tls 1.3 --output-dir evidence-run
+  --min-tls 1.3 --output-dir "$run_dir/evidence"
 ```
 
-A new directory receives evidence, stdout, stderr, and `summary.json`. Exit 0 means the observations completed; 1 means incomplete observations or runtime errors; 2 means missing prerequisites. A successful classical TLS 1.3 connection refutes PQC enforcement; it is not a minimum TLS policy failure. A failed connection alone is not deliberate rejection.
+Each run saves evidence, stdout, stderr, and `summary.json` in a fresh directory. Move records you need to keep to a persistent location outside the repository. Exit 0 means the observations completed; 1 means incomplete observations or runtime errors; 2 means missing prerequisites. A successful classical TLS 1.3 connection refutes PQC enforcement; it is not a minimum TLS policy failure. A failed connection alone is not deliberate rejection.
 
 Checking TLS 1.3 minimum rejection requires a received `protocol_version` alert; local configuration errors and timeouts remain inconclusive. The alert precedes peer authentication. `tlsPolicyVerified` compares observations with user-declared conditions, not retrieved or authenticated Azure settings.
 
@@ -86,8 +89,9 @@ After `az login`, explicitly select the target to create or redeploy a dedicated
   --resource-group rg-appsvc-pqc --location japanwest
 
 # Substitute the App URL printed by deploy (Go 1.25+, OpenSSL 3.5+)
+run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
 bash scripts/e2e.sh --url https://YOUR-APP-HOST \
-  --min-tls 1.3 --output-dir evidence-run
+  --min-tls 1.3 --output-dir "$run_dir/evidence"
 
 # Lists ALL group resources; deletion requires typing the exact group name
 ./scripts/cleanup --subscription YOUR-SUBSCRIPTION-ID \
@@ -110,7 +114,7 @@ CI needs no Azure access. The Pages workflow runs automatically on updates to `m
 | `script/` | Local serving and tests, existing deploy and cleanup commands |
 | `scripts/` | Azure provisioning and cleanup, evidence collection, OpenSSL probes, local conformance |
 | `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for same-connection evidence v1 |
-| `docs/` | [Detailed design](docs/design.md), [evidence schema](docs/contracts/evidence-v1.schema.json), approved spec and plan |
+| `docs/` | [Detailed design](docs/design.md), [evidence schema](docs/contracts/evidence-v1.schema.json) |
 
 ```bash
 npm ci

@@ -29,9 +29,11 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <p>検証方法ページはコマンドを準備し、接続先への送信は行いません。CLI の接続にも CORS は不要なので、<code>allowedOrigin</code> は省略できます。別のブラウザーアプリで観測用 API を使う場合に限り、許可する origin を明示的に設定してください。</p>
 <p>検証方法ページにアプリの HTTPS origin（パスなし）を入力し、Azure に設定した最小 TLS と接続方法を選びます。生成されたコマンドは手元で実行します。</p></section>
 <section class="panel"><h2>同じ接続の証拠を比較する</h2>
-<p>所有または許可を得た接続先だけを使います。検証方法ページの「同一接続の記録（補足：Go CLI）」にあるコマンドを手元で実行し、保存した JSON の TLS 情報と HTTP 応答を確認します。TLS 観測とアプリ UUID は同一 CLI 接続に由来します。接続方法ごとに出力ファイル名を変え、ページの期待結果と見比べてください。基本の OpenSSL と curl のコマンドは、それぞれ別の接続を確認します。</p>
-<pre><code>bash scripts/e2e.sh --url https://YOUR-APP-HOST --min-tls 1.3 --output-dir evidence-run</code></pre>
-<p>Go 1.25+、Python 3、ハイブリッド対応 OpenSSL 3.5+、Bash、<code>timeout</code> が必要です。origin は標準の HTTPS ポート 443 です。App Service への TLS 接続を複数の条件で比較し、既存出力は上書きしません。終了 0 は観測が揃ったこと、1 は不足・異常、2 は前提不足です。失敗を PQC 非対応の証明にしません。</p>
+<p>所有または許可を得た接続先だけを使います。検証方法ページの「同一接続の記録（補足：Go CLI）」にあるコマンドを手元で実行し、保存した JSON の TLS 情報と HTTP 応答を確認します。TLS 観測とアプリ UUID は同一 CLI 接続に由来します。実行ごとに別のファイルに保存するので、ページの期待結果と見比べてください。基本の OpenSSL と curl のコマンドは、それぞれ別の接続を確認します。</p>
+<pre><code>run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &amp;&amp;
+bash scripts/e2e.sh --url https://YOUR-APP-HOST \
+  --min-tls 1.3 --output-dir "$run_dir/evidence"</code></pre>
+<p>Go 1.25+、Python 3、ハイブリッド対応 OpenSSL 3.5+、Bash、<code>timeout</code> が必要です。origin は標準の HTTPS ポート 443 です。App Service への TLS 接続を複数の条件で比較し、実行ごとに <code>/tmp</code> の新しい日付付きディレクトリに記録します。終了 0 は観測が揃ったこと、1 は不足・異常、2 は前提不足です。失敗を PQC 非対応の証明にしません。</p>
 <p><a href="faq.html#azure-results" data-local-link>Azure での実測結果</a>では、ハイブリッド鍵交換と HTTP 応答を同じ接続で確認した例を紹介します。</p></section>
 <section class="panel"><h2>課金と後片付け</h2>
 <p>B1 以上の App Service プランはアプリを停止しても課金が続きます。費用はリージョンと稼働時間等に依存します。<code>scripts/cleanup</code> は明示した subscription とグループの識別タグを確認し、グループと全リソースを表示します。グループ名を正確に入力した場合だけ、グループ全体を削除します。確認の省略はできません。</p>
@@ -63,9 +65,11 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <p>The verification page prepares commands and sends no target requests. CLI connections do not need CORS either, so omit <code>allowedOrigin</code>. Set an explicit allowed origin only if a separate browser application needs to call the inspector API.</p>
 <p>Enter the app's HTTPS origin without a path, match the minimum TLS version configured in Azure, and select a connection method. Run the generated command locally.</p></section>
 <section class="panel"><h2>Compare same-connection evidence</h2>
-<p>Use only owned or authorized targets. Run the command under “Record the same connection (optional: Go CLI)” on the verification page and inspect TLS details and HTTP responses in the saved JSON. TLS observations and the app UUID come from the same CLI connection. Use a different output filename for each connection method and compare the results with the page's expectations. The primary OpenSSL and curl examples each check a separate connection.</p>
-<pre><code>bash scripts/e2e.sh --url https://YOUR-APP-HOST --min-tls 1.3 --output-dir evidence-run</code></pre>
-<p>Requires Go 1.25+, Python 3, hybrid-capable OpenSSL 3.5+, Bash, and <code>timeout</code>. Use the standard HTTPS port 443. It compares TLS connections to App Service without overwriting existing output. Exit 0 means observations completed; 1 means incomplete observations or errors; 2 means prerequisites are missing. Failure alone does not establish PQC unavailability.</p>
+<p>Use only owned or authorized targets. Run the command under “Record the same connection (optional: Go CLI)” on the verification page and inspect TLS details and HTTP responses in the saved JSON. TLS observations and the app UUID come from the same CLI connection. Each run saves a separate file to compare with the page's expectations. The primary OpenSSL and curl examples each check a separate connection.</p>
+<pre><code>run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &amp;&amp;
+bash scripts/e2e.sh --url https://YOUR-APP-HOST \
+  --min-tls 1.3 --output-dir "$run_dir/evidence"</code></pre>
+<p>Requires Go 1.25+, Python 3, hybrid-capable OpenSSL 3.5+, Bash, and <code>timeout</code>. Use the standard HTTPS port 443. It compares TLS connections to App Service and saves each run in a new dated directory under <code>/tmp</code>. Exit 0 means observations completed; 1 means incomplete observations or errors; 2 means prerequisites are missing. Failure alone does not establish PQC unavailability.</p>
 <p>See the <a href="faq.html#azure-results" data-local-link>measured results on Azure</a> for an example of hybrid key exchange and an HTTP response recorded on one connection.</p></section>
 <section class="panel"><h2>Billing and cleanup</h2>
 <p>An App Service plan at B1 or above continues billing when the app is stopped. Cost depends on region, time, and other factors. <code>scripts/cleanup</code> checks the explicit subscription and group tag, then displays the group and all resources. It deletes the entire group only after you type its exact name. Confirmation cannot be skipped.</p>

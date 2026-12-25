@@ -1,6 +1,12 @@
 /.worktrees/
 /.superpowers/
+/docs/superpowers/
 /node_modules/
 /test-results/
 /playwright-report/
 __pycache__/
+
+# Output paths used by earlier verification examples
+/observed.json
+/clients/go/evidence.json
+/evidence-run/

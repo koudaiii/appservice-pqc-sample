@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { rmdirSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import test from "node:test";
 import { buildCommands } from "../site/assets/commands.mjs";
 
@@ -24,16 +27,50 @@ for (const [clientMode, protocol, groups] of [
     if (groups) assert.ok(tls.includes(`-groups '${groups}'`));
     else assert.doesNotMatch(tls, /-groups/);
     assert.match(tls, /<\/dev\/null$/);
-    assert.match(http, /^curl --silent --show-error --max-time 20/);
-    assert.ok(http.includes("--output observed.json"));
+    assert.match(http, /^curl --silent --show-error --max-time 20/m);
     assert.ok(http.includes("--write-out 'HTTP %{http_code}\\n'"));
     assert.ok(http.includes("'https://demo.example/api/inspect?scenario=tls13-does-not-require-pqc'"));
     assert.doesNotMatch(http, /--insecure|--curves|--tls/);
     assert.ok(go.includes(`-mode '${clientMode}'`));
     assert.ok(go.includes("-scenario 'tls13-does-not-require-pqc' -declared-min-tls '1.3'"));
-    assert.ok(go.includes("-output evidence.json"));
   });
 }
+
+test("curl and Go use new dated directories under /tmp even within the same second", (t) => {
+  const stubs = `
+date() { printf '%s\\n' 20261225-135203; }
+capture_output() {
+  while [ "$#" -gt 1 ]; do
+    case "$1" in
+      --output|-output) printf '%s\\n' "$2"; return ;;
+    esac
+    shift
+  done
+  return 1
+}
+curl() { capture_output "$@"; }
+go() { capture_output "$@"; }
+`;
+  const dirs = new Set();
+  t.after(() => {
+    for (const dir of dirs) rmdirSync(dir);
+  });
+  const {http, go} = buildCommands(base);
+  for (const [command, filename] of [[http, "observed.json"], [go, "evidence.json"]]) {
+    for (let run = 0; run < 2; run++) {
+      const result = spawnSync("bash", ["-c", stubs + command], {encoding: "utf8", timeout: 5000});
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      const [notice, output] = result.stdout.trimEnd().split("\n");
+      assert.match(output ?? notice, /^\/tmp\/appservice-pqc-20261225-135203-[a-zA-Z0-9]{6}\/[^/]+$/);
+      const dir = dirname(output);
+      assert.ok(!dirs.has(dir), `Reused output directory: ${dir}`);
+      dirs.add(dir);
+      assert.equal(basename(output), filename);
+      assert.equal(notice, `Output directory: ${dir}`);
+    }
+  }
+});
 
 test("custom ports and scenario changes reach each command", () => {
   const {tls, http, go} = buildCommands({...base, origin: "https://demo.example:8443/", scenarioId: "client-requires-pqc"});
