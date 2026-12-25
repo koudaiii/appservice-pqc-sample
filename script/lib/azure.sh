@@ -1,9 +1,9 @@
 usage() {
   if [[ "$ACTION" == deploy ]]; then
-    echo "Usage: script/deploy --subscription <id-or-name> --resource-group <dedicated-rg> --location <region> [--allowed-origin <origin>] [--sku B1|S1|P0v3|P1v3] [--name-prefix <prefix>]"
+    echo "Usage: ./scripts/deploy --subscription <id-or-name> --resource-group <dedicated-rg> --location <region> [--allowed-origin <origin>] [--sku B1|S1|P0v3|P1v3] [--name-prefix <prefix>]"
     echo "Requires az login. Creates billable resources; existing unmarked groups are refused."
   else
-    echo "Usage: script/cleanup --subscription <id-or-name> --resource-group <dedicated-rg>"
+    echo "Usage: ./scripts/cleanup --subscription <id-or-name> --resource-group <dedicated-rg>"
     echo "Requires az login. Lists resources and requires the exact group name before deletion."
   fi
 }

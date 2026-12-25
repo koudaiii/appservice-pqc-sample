@@ -17,13 +17,15 @@ function harness(t, env = {}) {
   const az = join(root, 'tests/fake-azure.py');
   return {
     run(name, args = [], input = '') {
-      return spawnSync('bash', [join(root, 'script', name), ...args], {
+      const result = spawnSync(join(root, 'scripts', name), args, {
         cwd: dir, encoding: 'utf8', input, timeout: 15000,
         env: {
           ...process.env, AZ: az, SCRIPT_AZ_LOG: log,
           SCRIPT_AZ_CREATED: join(dir, 'created'), ...env,
         },
       });
+      assert.ifError(result.error);
+      return result;
     },
     calls() {
       try {
@@ -139,7 +141,7 @@ for (const name of ['deploy', 'cleanup']) {
     assert.deepEqual(h.calls(), []);
     const help = h.run(name, ['--help']);
     assert.equal(help.status, 0, help.stderr);
-    assert.match(help.stdout, /Usage:/);
+    assert.ok(help.stdout.startsWith(`Usage: ./scripts/${name} `));
   });
 }
 
@@ -195,7 +197,7 @@ test('test entry point runs all CI checks from the repository root without insta
     'az bicep build --file infra/main.bicep --stdout',
   ]);
   for (const file of ['script/server', 'script/test', 'script/deploy', 'script/cleanup',
-    'script/lib/azure.sh', 'scripts/client-conformance.sh', 'scripts/deploy-app.sh',
+    'script/lib/azure.sh', 'scripts/deploy', 'scripts/cleanup', 'scripts/client-conformance.sh', 'scripts/deploy-app.sh',
     'scripts/e2e.sh', 'scripts/verify-pqc.sh']) {
     assert.ok(commands.includes(`bash -n ${file}`), `Missing syntax check: ${file}`);
   }

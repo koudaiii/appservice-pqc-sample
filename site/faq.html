@@ -6,15 +6,37 @@
 <a href="scope.html" data-local-link data-i18n="scope"></a><a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=en">English</a></nav></header>
 <main><h1 data-i18n="faq"></h1>
 <figure class="panel"><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker"></figure>
+<section class="panel" id="azure-results">
+<div data-lang="ja">
+<h2>Azure での実測結果</h2>
+<p><time datetime="2026-12-25">2026年12月25日</time>、西日本の Linux App Service（B1、最小 TLS 1.3）に直接接続しました。</p>
+<ul>
+<li><strong>OpenSSL：</strong>TLS 1.3 で <code>X25519MLKEM768</code> が選ばれ、証明書検証も成功しました。</li>
+<li><strong>curl：</strong>OpenSSL とは別の接続で <code>/api/inspect</code> が HTTP 200 を返しました。</li>
+<li><strong>Go CLI：</strong>TLS 1.3・<code>X25519MLKEM768</code>、証明書検証の成功、HTTP 200 と観測用アプリの応答を同じ接続で確認しました。</li>
+</ul>
+<p>結果は今回のフロントエンドへの接続に限ります。TLS 1.2 の拒否と古典鍵交換のみの TLS 1.3 は今回は試していません。ワーカーへの別接続は観測対象外です。</p>
+</div>
+<div data-lang="en" hidden>
+<h2>Measured results on Azure</h2>
+<p>On <time datetime="2026-12-25">December 25, 2026</time>, we connected directly to a Linux App Service in Japan West (B1, configured minimum TLS 1.3).</p>
+<ul>
+<li><strong>OpenSSL:</strong> TLS 1.3 negotiated <code>X25519MLKEM768</code>, and certificate verification passed.</li>
+<li><strong>curl:</strong> <code>/api/inspect</code> returned HTTP 200 on a separate connection from OpenSSL.</li>
+<li><strong>Go CLI:</strong> The same connection recorded TLS 1.3 with <code>X25519MLKEM768</code>, successful certificate verification, HTTP 200, and a valid inspector response.</li>
+</ul>
+<p>These results apply to the observed connections to this front end. This run did not test TLS 1.2 rejection or classical-only TLS 1.3. The separate worker hop was outside the measurement scope.</p>
+</div>
+</section>
 <article data-lang="ja">
-<p class="lead">App Service に直接つなぎ、フロントエンドの受信 TLS を確認します。以下は手順と期待結果であり、Azure の実測結果ではありません。所有または許可を得た観測用アプリを使ってください。</p>
+<p class="lead">以下は App Service に直接つないで受信 TLS を確認する手順と期待結果です。所有または許可を得た観測用アプリを使ってください。</p>
 <section class="panel"><h2>ハイブリッド鍵交換を受け付けるか</h2><p><strong>手順：</strong>接続方法で「TLS 1.3・ハイブリッド対応」を選び、生成されたコマンドを OpenSSL 3.5 以上で実行します。</p><p><strong>確認：</strong>TLS 1.3 で接続し、鍵交換グループに <code>X25519MLKEM768</code> が選ばれたことを確認します。失敗だけでは未対応と判断できません。</p></section>
 <section class="panel"><h2>設定した最小 TLS が適用されるか</h2><p><strong>手順：</strong>最小 TLS を Azure の設定に合わせ、接続方法で「TLS 1.2」を選んで OpenSSL コマンドを実行します。</p><p><strong>確認：</strong>最小 TLS 1.2 なら TLS 1.2 はバージョン条件を満たし、最小 TLS 1.3 なら図に × が出ます。実際の拒否を確認するには、TLS 1.3 の成功を対照にして TLS アラートを調べる<a href="guide.html" data-local-link>構築ガイドの e2e 手順</a>を使います。</p></section>
 <section class="panel"><h2>最小 TLS 1.3 でも古典鍵交換で接続できるか</h2><p><strong>手順：</strong>Azure 側の最小 TLS が 1.3 の状態で、接続方法の「TLS 1.3・古典のみ」を選んで OpenSSL コマンドを実行します。</p><p><strong>確認：</strong>古典鍵交換で接続できれば、最小 TLS 1.3 は PQC を必須にしていないとわかります。TLS 1.2 の拒否は、PQC 必須化とは別の確認です。</p></section>
 <section class="panel"><h2>予測と実測が一致しないとき</h2><p>接続先・接続方法・Azure の最小 TLS を揃え、実際に選ばれた鍵交換グループや TLS アラートを確認します。curl は OpenSSL と同じ TLS 条件を指定せず、別の接続で HTTP 応答を確認します。同じ接続の TLS 情報と HTTP 応答を記録するには補足の Go CLI を使います。</p></section>
 </article>
 <article data-lang="en" hidden>
-<p class="lead">Connect directly to App Service to check inbound TLS at the front end. These are verification steps and expectations, not Azure measurements. Use an inspector endpoint you own or are authorized to test.</p>
+<p class="lead">The procedures below show what to expect when checking inbound TLS directly on App Service. Use an inspector endpoint you own or are authorized to test.</p>
 <section class="panel"><h2>Does App Service accept hybrid key exchange?</h2><p><strong>Procedure:</strong> Select “TLS 1.3, hybrid” as the connection method and run the generated command with OpenSSL 3.5 or later.</p><p><strong>Check:</strong> Verify that the TLS 1.3 connection negotiated <code>X25519MLKEM768</code>. A failed connection alone does not establish lack of support.</p></section>
 <section class="panel"><h2>Is the minimum TLS version enforced?</h2><p><strong>Procedure:</strong> Match the minimum TLS version to the Azure setting. Select “TLS 1.2” as the connection method and run the generated OpenSSL command.</p><p><strong>Check:</strong> TLS 1.2 meets a TLS 1.2 minimum. With a TLS 1.3 minimum, the diagram marks the predicted rejection with an X. To verify actual rejection, use the <a href="guide.html" data-local-link>build guide's e2e procedure</a> to compare with a successful TLS 1.3 connection and inspect the TLS alert.</p></section>
 <section class="panel"><h2>Does a TLS 1.3 minimum still allow classical key exchange?</h2><p><strong>Procedure:</strong> With the minimum TLS version set to 1.3 in Azure, select “TLS 1.3, classical only” and run the generated OpenSSL command.</p><p><strong>Check:</strong> A successful classical connection shows that a TLS 1.3 minimum does not require PQC. Rejecting TLS 1.2 is a separate check.</p></section>

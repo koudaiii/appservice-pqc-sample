@@ -43,6 +43,32 @@ for (const lang of ["ja", "en"]) {
     await expect(page.locator("#mode, #frontend, #topics, #topics-title")).toHaveCount(0);
   });
 
+  test(`predictions explain what still needs checking (${lang})`, async ({ page }) => {
+    await open(page, lang);
+    const prediction = page.locator("#prediction");
+    await expect(prediction).toHaveAttribute("data-status", "conditional");
+    await expect(prediction).toHaveText(lang === "ja"
+      ? "ハイブリッド接続の成否は CLI で確認"
+      : "Verify the hybrid connection with the CLI");
+
+    await page.locator("#connection-method").selectOption("tls12");
+    await page.locator("#minimum").selectOption("unknown");
+    await expect(prediction).toHaveText(lang === "ja"
+      ? "最小 TLS の設定が不明"
+      : "Minimum TLS setting is unknown");
+  });
+
+  test(`the simulator links to the measured Azure results in the current language (${lang})`, async ({ page }) => {
+    await open(page, lang);
+    const title = lang === "ja" ? "Azure での実測結果" : "Measured results on Azure";
+    await page.getByRole("link", { name: title }).click();
+    await expect(page).toHaveURL(new RegExp(`/faq\\.html\\?lang=${lang}#azure-results$`));
+    const results = page.locator("#azure-results");
+    await expect(results.getByRole("heading", { name: title })).toBeVisible();
+    await expect(results.getByRole("listitem").filter({ hasText: "Go CLI" }))
+      .toContainText(/X25519MLKEM768.*HTTP 200/);
+  });
+
   test(`same-connection Go command is visible on page load (${lang})`, async ({ page }) => {
     await page.goto(`/simulator.html?lang=${lang}`);
     const command = page.locator("#go-command");
@@ -107,7 +133,7 @@ test("the diagram marks a predicted TLS rejection before HTTP forwarding", async
 });
 
 test("the updated simulator works when earlier module URLs are cached", async ({ page }) => {
-  await page.route(/\/assets\/(?:simulator|i18n|scenarios|diagram)\.mjs$/, route => route.fulfill({
+  await page.route(/\/assets\/(?:simulator|i18n|scenarios|diagram)\.mjs(?:\?v=azure-verification)?$/, route => route.fulfill({
     contentType: "text/javascript",
     body: "export {};",
   }));

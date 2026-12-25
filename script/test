@@ -18,7 +18,7 @@ bash tests/test-conformance.sh
 bash tests/test-e2e.sh
 bash tests/test-deploy.sh
 python3 tests/test_pq_client.py
-for file in script/server script/test script/deploy script/cleanup script/lib/*.sh scripts/*.sh; do
+for file in script/server script/test script/deploy script/cleanup script/lib/*.sh scripts/deploy scripts/cleanup scripts/*.sh; do
   bash -n "$file"
 done
 az bicep build --file infra/main.bicep --stdout > /dev/null
