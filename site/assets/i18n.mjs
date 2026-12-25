@@ -87,10 +87,9 @@ const copy = {
 function selectLanguage() {
   const requested = typeof location !== "undefined" ? new URLSearchParams(location.search).get("lang") : null;
   if (requested === "ja" || requested === "en") return requested;
-  const preferences = typeof navigator === "undefined" ? []
-    : navigator.languages?.length ? navigator.languages : [navigator.language];
-  return preferences.map(language => language.toLowerCase().split("-")[0])
-    .find(language => language === "ja" || language === "en") ?? "en";
+  const primary = typeof navigator === "undefined" ? ""
+    : navigator.languages?.[0] || navigator.language || "";
+  return primary.toLowerCase().split("-")[0] === "ja" ? "ja" : "en";
 }
 
 export const currentLanguage = selectLanguage();

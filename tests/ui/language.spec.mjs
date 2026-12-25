@@ -21,10 +21,11 @@ for (const { locale, lang, heading } of [
 }
 
 for (const { languages, lang } of [
-  { languages: ["de-DE", "ja-JP", "en-US"], lang: "ja" },
-  { languages: ["de-DE", "en-US", "ja-JP"], lang: "en" },
+  { languages: ["de-DE", "ja-JP"], lang: "en" },
+  { languages: ["ja-JP", "en-US"], lang: "ja" },
+  { languages: [], lang: "en" },
 ]) {
-  test(`the first supported browser preference wins (${lang})`, async ({ page }) => {
+  test(`browser preferences ${languages.join(", ") || "(none)"} default to ${lang}`, async ({ page }) => {
     await page.addInitScript(preferences => {
       Object.defineProperty(navigator, "languages", { get: () => preferences });
       Object.defineProperty(navigator, "language", { get: () => preferences[0] });
@@ -36,6 +37,24 @@ for (const { languages, lang } of [
       : "PQC support is not a PQC guarantee.", { useInnerText: true });
   });
 }
+
+test("direct links without a language use English for a non-Japanese primary preference", async ({ page }) => {
+  await page.route(/\/assets\/i18n\.mjs(?:\?v=temp-evidence)?$/, route => route.abort());
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "languages", { get: () => ["ko-KR", "ja-JP"] });
+    Object.defineProperty(navigator, "language", { get: () => "ko-KR" });
+  });
+  for (const [path, title] of [
+    ["/guide.html", "Build guide"],
+    ["/scope.html", "Background & scope"],
+    ["/faq.html", "Hypotheses & reproduction"],
+    ["/simulator.html", "How to verify PQC"],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("h1")).toHaveText(title);
+  }
+});
 
 test.describe("manual language selection", () => {
   test.use({ locale: "en-US" });
