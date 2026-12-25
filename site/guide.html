@@ -1,12 +1,19 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Build guide · App Service PQC Lab</title><link rel="stylesheet" href="assets/styles.css"><script type="module" src="assets/i18n.mjs"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build guide · App Service PQC Lab</title>
+<meta name="description" content="Deploy a dedicated Azure App Service lab, collect TLS and HTTP observations, and clean up its resources.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Build guide · App Service PQC Lab">
+<meta property="og:description" content="Deploy a dedicated Azure App Service lab, collect TLS and HTTP observations, and clean up its resources.">
+<meta property="og:url" content="https://koudaiii.com/appservice-pqc-sample/guide.html">
+<link rel="canonical" href="https://koudaiii.com/appservice-pqc-sample/guide.html">
+<link rel="stylesheet" href="assets/styles.css"><script type="module" src="assets/i18n.mjs?v=primary-language"></script></head>
 <body><header><nav aria-label="Main"><a class="brand" href="index.html" data-local-link data-i18n="brand"></a>
 <a href="simulator.html" data-local-link data-i18n="simulator"></a><a href="guide.html" data-local-link data-i18n="guide"></a>
-<a href="scope.html" data-local-link data-i18n="scope"></a><a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=en">English</a></nav></header>
+<a href="scope.html" data-local-link data-i18n="scope"></a><a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=ja">日本語</a></nav></header>
 <main><h1 data-i18n="guide"></h1>
-<figure class="panel"><img data-topology src="assets/topology-ja.svg" alt="Client → App Service front end → worker"></figure>
-<article data-lang="ja">
+<figure class="panel"><img data-topology src="assets/topology-en.svg" alt="Client → App Service front end → worker"></figure>
+<article data-lang="ja" hidden>
 <section class="panel"><h2>まずローカルで応答を見る</h2>
 <p>Node.js 22+、Python 3、Go 1.25+ を用意します。以下をリポジトリのルートから別々のターミナルで起動します。</p>
 <p>起動に npm パッケージや社内 registry は不要です。開発用のブラウザーテストだけ Playwright を使います。<code>npm ci</code> は個人の <code>~/.npmrc</code> 等に従い、未設定なら公開 registry を参照します。lockfile は取得先 URL を記録しません。Bash 手順の基準は Ubuntu。macOS は GNU <code>timeout</code> 等を別途用意し、Windows は WSL2 / Linux を使用します。全 OS の実証ではありません。</p>
@@ -42,7 +49,7 @@ bash scripts/e2e.sh --url https://YOUR-APP-HOST \
 <p>識別タグはアクセス制御ではありません。共有グループに付けたり、専用グループに他のリソースを混在させたりしないでください。従来の手動作成グループは扱いません。</p>
 <p>公開 URL を消した後は独自ドメイン等の参照も整理し、保存した証拠を公開する前に接続先・パス・ヘッダーに秘密がないか確認してください。</p></section>
 </article>
-<article data-lang="en" hidden>
+<article data-lang="en">
 <section class="panel"><h2>Inspect local responses first</h2>
 <p>Use Node.js 22+, Python 3, and Go 1.25+. Start these from the repository root in separate terminals:</p>
 <p>No npm packages or corporate registry are needed to run the app or site. Only development browser tests use Playwright. <code>npm ci</code> respects settings such as your <code>~/.npmrc</code>, defaulting to the public registry without an override; the lockfile omits download URLs. Ubuntu is the reference Bash environment. macOS needs prerequisites such as GNU <code>timeout</code>; use WSL2 / Linux for Bash steps on Windows. Not every OS has been verified.</p>

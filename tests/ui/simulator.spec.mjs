@@ -133,7 +133,7 @@ test("the diagram marks a predicted TLS rejection before HTTP forwarding", async
 });
 
 test("the updated simulator works when earlier module URLs are cached", async ({ page }) => {
-  await page.route(/\/assets\/(?:simulator|commands|i18n|scenarios|diagram)\.mjs(?:\?v=(?:azure-verification|azure-results))?$/, route => route.fulfill({
+  await page.route(/\/assets\/(?:simulator|commands|i18n|scenarios|diagram)\.mjs(?:\?v=(?:azure-verification|azure-results|temp-evidence))?$/, route => route.fulfill({
     contentType: "text/javascript",
     body: "export {};",
   }));
