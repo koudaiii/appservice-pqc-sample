@@ -6,7 +6,7 @@
 
 ![Client connects to the App Service front end over TLS; the worker uses a separate connection](site/assets/topology-en.svg)
 
-This diagram describes documented boundaries, not measurements. Inbound hybrid key exchange and worker E2E TLS are separate conditions. **Live Azure results are not yet verified.** Files named `synthetic-*` are fictional fixtures.
+This diagram describes documented boundaries, not measurements. Inbound hybrid key exchange and worker E2E TLS are separate conditions. Files named `synthetic-*` are fictional fixtures.
 
 ## Design questions
 
@@ -17,6 +17,18 @@ This diagram describes documented boundaries, not measurements. Inbound hybrid k
 | Does a TLS 1.3 minimum still allow classical key exchange? | TLS 1.3 permits classical key exchange. Minimum TLS and cipher suite settings do not enforce PQC |
 
 Key exchange, cipher suites, and certificate signatures are distinct. An HTTP success, TLS 1.3, or a forwarded header is not PQC evidence. The worker hop is a separate connection that inbound observations cannot verify.
+
+## Measured results on Azure
+
+On December 25, 2026, we connected directly to a Linux App Service in Japan West (B1, configured minimum TLS 1.3).
+
+| Tool | Observation |
+|---|---|
+| OpenSSL | TLS 1.3 negotiated `X25519MLKEM768`, and certificate verification passed |
+| curl | `/api/inspect` returned HTTP 200 on a separate connection from OpenSSL |
+| Go CLI | Recorded TLS 1.3 with `X25519MLKEM768`, successful certificate verification, HTTP 200, and a valid inspector response on the same connection |
+
+These results apply to the observed connections to this front end. This run did not test TLS 1.2 rejection, classical-only TLS 1.3, or the separate worker hop. See the [measured results and reproduction steps](site/faq.html?lang=en#azure-results).
 
 ## Run locally
 
@@ -70,11 +82,15 @@ The [build guide](site/guide.html?lang=en) covers Azure CLI, Bicep, backend-only
 After `az login`, explicitly select the target to create or redeploy a dedicated environment. **These commands create billable resources at B1 or above.** Check regional quota and budget first.
 
 ```bash
-./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
-  --resource-group rg-appsvc-pqc --location japaneast
+./scripts/deploy --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc --location japanwest
+
+# Substitute the App URL printed by deploy (Go 1.25+, OpenSSL 3.5+)
+bash scripts/e2e.sh --url https://YOUR-APP-HOST \
+  --min-tls 1.3 --output-dir evidence-run
 
 # Lists ALL group resources; deletion requires typing the exact group name
-./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
+./scripts/cleanup --subscription YOUR-SUBSCRIPTION-ID \
   --resource-group rg-appsvc-pqc
 ```
 
@@ -82,7 +98,7 @@ After `az login`, explicitly select the target to create or redeploy a dedicated
 
 Neither script changes the default subscription. Created groups carry `managed-by=appservice-pqc-sample`; existing unmarked groups cannot be changed or deleted. This tag identifies a dedicated group; it is not access control. Do not mix in other resources: `cleanup` deletes the entire group. Failures do not trigger automatic deletion, and stopping the app does not stop plan billing. Older manually created environments are not managed by these scripts. Environment details are not saved to files.
 
-CI needs no Azure access. The Pages workflow runs automatically on updates to `main`, including PR merges, and publishes only `site/`, not the app or live evidence. Manual redeployment is also available. Set the repository's Pages source to GitHub Actions.
+CI needs no Azure access. The Pages workflow runs automatically on updates to `main`, including PR merges, and publishes only `site/`, not the inspector app or raw measurement logs and JSON. Manual redeployment is also available. Set the repository's Pages source to GitHub Actions.
 
 ## Components and development
 
@@ -91,8 +107,8 @@ CI needs no Azure access. The Pages workflow runs automatically on updates to `m
 | `site/` | Bilingual verification method, CLI command generation, expectations, topology diagrams |
 | `backend/` | GET / HEAD HTML and JSON responses, `/healthz`, restricted CORS |
 | `clients/go/` | Same-connection TLS and application evidence |
-| `script/` | Repeated-work entry points: `server`, `test`, `deploy`, `cleanup` |
-| `scripts/` | Deployment, evidence collection, OpenSSL probes, local conformance |
+| `script/` | Local serving and tests, existing deploy and cleanup commands |
+| `scripts/` | Azure provisioning and cleanup, evidence collection, OpenSSL probes, local conformance |
 | `clients/python/` | Supplemental legacy client: Python 3.15+ linked to OpenSSL 3.5+. Use Go for same-connection evidence v1 |
 | `docs/` | [Detailed design](docs/design.md), [evidence schema](docs/contracts/evidence-v1.schema.json), approved spec and plan |
 

@@ -6,7 +6,7 @@
 
 ![クライアントから App Service フロントエンドへ TLS、ワーカーへは別接続](site/assets/topology-ja.svg)
 
-図は仕様上の境界です。外側のハイブリッド鍵交換と内部の E2E TLS は別の条件です。**Azure 実機結果は未検証**。`tests/fixtures/evidence/synthetic-*` は架空データです。
+図は仕様上の境界です。外側のハイブリッド鍵交換と内部の E2E TLS は別の条件です。`tests/fixtures/evidence/synthetic-*` は架空データです。
 
 ## 何がわかるか
 
@@ -17,6 +17,18 @@
 | 最小 TLS 1.3 でも古典鍵交換で接続できるか | TLS 1.3 は古典鍵交換も許容します。最小 TLS / 暗号スイートの設定は PQC 必須化ではありません |
 
 鍵交換・暗号スイート・証明書署名は別の要素です。HTTP 成功、TLS 1.3、転送ヘッダーだけでは PQC の証拠になりません。フロントエンド〜ワーカー間は別接続で、外部からの記録では判断できません。
+
+## Azure での実測結果
+
+2026年12月25日、西日本の Linux App Service（B1、最小 TLS 1.3）に直接接続しました。
+
+| ツール | 実測結果 |
+|---|---|
+| OpenSSL | TLS 1.3 で `X25519MLKEM768` が選ばれ、証明書検証に成功 |
+| curl | OpenSSL とは別の接続で `/api/inspect` が HTTP 200 を返した |
+| Go CLI | TLS 1.3・`X25519MLKEM768`、証明書検証の成功、HTTP 200 と観測用アプリの応答を同じ接続で確認 |
+
+結果は今回のフロントエンドへの接続に限ります。TLS 1.2 の拒否、古典鍵交換のみの TLS 1.3、ワーカーへの別接続はこの回の実測に含みません。[実測結果と再現手順](site/faq.html#azure-results)を参照してください。
 
 ## ローカルで試す
 
@@ -70,11 +82,15 @@ bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
 `az login` 済みを前提に、対象を明示して専用環境を作成・再配置します。**B1 以上の有料リソースを作成します。** リージョンのクォータと予算を先に確認してください。
 
 ```bash
-./script/deploy --subscription YOUR-SUBSCRIPTION-ID \
-  --resource-group rg-appsvc-pqc --location japaneast
+./scripts/deploy --subscription YOUR-SUBSCRIPTION-ID \
+  --resource-group rg-appsvc-pqc --location japanwest
+
+# deploy が表示した App の URL に置き換えて実測（Go 1.25+、OpenSSL 3.5+）
+bash scripts/e2e.sh --url https://YOUR-APP-HOST \
+  --min-tls 1.3 --output-dir evidence-run
 
 # グループ内の全リソースを表示し、グループ名を入力した場合だけ削除
-./script/cleanup --subscription YOUR-SUBSCRIPTION-ID \
+./scripts/cleanup --subscription YOUR-SUBSCRIPTION-ID \
   --resource-group rg-appsvc-pqc
 ```
 
@@ -82,7 +98,7 @@ bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
 
 両スクリプトは既定 subscription を変更しません。作成したグループに `managed-by=appservice-pqc-sample` を付け、タグのない既存グループは変更・削除しません。タグは専用グループの識別用であり、アクセス制御ではありません。他のリソースを混在させないでください。`cleanup` はグループ全体を削除します。失敗時の自動削除はなく、アプリを停止してもプランの課金は続きます。従来の手動作成環境はこのスクリプトでは管理しません。環境情報はファイルに保存しません。
 
-CI は Azure 接続なしで動きます。Pages ワークフローは `main` への更新（PR のマージを含む）で自動起動し、`site/` だけを公開します。アプリや実測データは公開しません。手動での再公開も可能です。リポジトリの Pages 設定には GitHub Actions を指定します。
+CI は Azure 接続なしで動きます。Pages ワークフローは `main` への更新（PR のマージを含む）で自動起動し、`site/` だけを公開します。観測用アプリや実測の生ログ・JSON は公開しません。手動での再公開も可能です。リポジトリの Pages 設定には GitHub Actions を指定します。
 
 ## 構成と開発
 
@@ -91,8 +107,8 @@ CI は Azure 接続なしで動きます。Pages ワークフローは `main` �
 | `site/` | 日本語・英語の検証方法、CLI コマンド生成、期待結果、構成図 |
 | `backend/` | GET / HEAD の HTML・JSON 応答、`/healthz`、限定的な CORS |
 | `clients/go/` | 同一接続の TLS とアプリ応答を記録する CLI |
-| `script/` | 繰り返し作業の入口：`server`、`test`、`deploy`、`cleanup` |
-| `scripts/` | 配置、証拠採取、OpenSSL プローブ、ローカル適合テスト |
+| `script/` | ローカル起動・テスト、既存の配置・削除コマンド |
+| `scripts/` | Azure 環境の作成・削除、証拠採取、OpenSSL プローブ、ローカル適合テスト |
 | `clients/python/` | 既存の補助クライアント。Python 3.15+ / OpenSSL 3.5+ が必要。同一接続の v1 証拠は Go を使用 |
 | `docs/` | [詳細設計](docs/design.md)、[証拠のスキーマ](docs/contracts/evidence-v1.schema.json)、承認済み設計・計画 |
 

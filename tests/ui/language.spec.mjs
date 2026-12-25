@@ -11,7 +11,7 @@ for (const { locale, lang, heading } of [
     test("default page uses the browser language and preserves it when navigating", async ({ page }) => {
       await page.goto("/");
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
-      await expect(page.locator("h1")).toHaveText(heading);
+      await expect(page.locator("h1")).toHaveText(heading, { useInnerText: true });
       await page.locator('nav a[data-i18n="guide"]').click();
       await expect(page).toHaveURL(new RegExp(`/guide.html\\?lang=${lang}$`));
       await expect(page.locator(`article[data-lang="${lang}"]`)).toBeVisible();
@@ -33,7 +33,7 @@ for (const { languages, lang } of [
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     await expect(page.locator("h1")).toHaveText(lang === "ja"
       ? "「PQC 対応」と「PQC を保証できる」は、違う。"
-      : "PQC support is not a PQC guarantee.");
+      : "PQC support is not a PQC guarantee.", { useInnerText: true });
   });
 }
 
@@ -47,12 +47,12 @@ test.describe("manual language selection", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.locator("#language-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-    await expect(page.locator("h1")).toContainText("PQC 対応");
+    await expect(page.locator("h1")).toContainText("PQC 対応", { useInnerText: true });
   });
 
   test("an unsupported URL language falls back to browser preferences", async ({ page }) => {
     await page.goto("/?lang=fr");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator("h1")).toHaveText("PQC support is not a PQC guarantee.");
+    await expect(page.locator("h1")).toHaveText("PQC support is not a PQC guarantee.", { useInnerText: true });
   });
 });

@@ -17,6 +17,45 @@ for (const lang of ["ja", "en"]) {
   });
 }
 
+const headlinePhrases = ["「PQC 対応」と", "「PQC を保証できる」", "は、違う。"];
+
+for (const width of [320, 390, 1440]) {
+  test(`the Japanese homepage headline keeps phrases together at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/?lang=ja");
+    const heading = page.getByRole("heading", { level: 1 });
+    const lines = await heading.evaluate(async element => {
+      await document.fonts.ready;
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      const range = document.createRange();
+      const textNodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const lines = [];
+      let firstTop;
+      while (textNodes.nextNode()) {
+        const text = textNodes.currentNode;
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(text, i);
+          range.setEnd(text, i + 1);
+          const box = range.getBoundingClientRect();
+          if (!box.width) continue;
+          firstTop ??= box.top;
+          const line = Math.round((box.top - firstTop) / lineHeight);
+          lines[line] = (lines[line] ?? "") + text.data[i];
+        }
+      }
+      return lines;
+    });
+    const text = headlinePhrases.join("");
+    if (width === 1440) {
+      expect(lines).toEqual([text]);
+    } else {
+      expect(lines.join("")).toBe(text);
+      for (const phrase of headlinePhrases) expect(lines.join("\n")).toContain(phrase);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
 for (const width of [390, 1440]) {
   test(`shared blog theme remains readable across pages at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

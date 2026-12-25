@@ -10,13 +10,17 @@ const scenariosByMethod = {
   classical: "tls13-does-not-require-pqc",
   tls12: "minimum-tls-version",
 };
+const labelsByRationale = {
+  hybridUnknown: "verifyHybridConnection",
+  minimumUnknown: "unknownMinimum",
+};
 function update() {
   const clientMode = $("connection-method").value;
   const scenarioId = scenariosByMethod[clientMode];
   const model = {scenarioId, clientMode, minimumTLS: $("minimum").value,
     frontendHybrid: "unknown"};
   const prediction = predict(model);
-  $("prediction").textContent = t(prediction.connection);
+  $("prediction").textContent = t(labelsByRationale[prediction.rationaleKey] ?? prediction.connection);
   $("prediction").dataset.status = prediction.connection;
   $("rationale").textContent = t(prediction.rationaleKey);
   $("hypothesis").textContent = t(`hypothesis.${scenarioId}`);

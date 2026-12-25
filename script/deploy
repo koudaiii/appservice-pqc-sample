@@ -40,4 +40,4 @@ IFS=$'\t' read -r APP HOST <<< "$target"
 AZ="$AZ" bash "$ROOT/scripts/deploy-app.sh" --subscription "$SUBSCRIPTION" \
   --resource-group "$RG" --app-name "$APP"
 printf 'App: https://%s\nInspector: https://%s/api/inspect\n' "$HOST" "$HOST"
-echo "Resources remain billable until you explicitly run script/cleanup."
+echo "Resources remain billable until you explicitly run ./scripts/cleanup."
