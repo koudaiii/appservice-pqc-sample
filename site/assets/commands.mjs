@@ -1,6 +1,8 @@
 import { scenarioIds } from "./scenarios.mjs";
 
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+const evidenceSetup = `run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
+printf 'Output directory: %s\\n' "$run_dir" &&`;
 
 export function buildCommands({origin, scenarioId, clientMode, minimumTLS}) {
   const url = new URL(origin);
@@ -23,7 +25,7 @@ export function buildCommands({origin, scenarioId, clientMode, minimumTLS}) {
     : clientMode === "classical" ? "X25519:prime256v1:secp384r1" : null;
   return {
     tls: `openssl s_client -connect ${quote(`${url.hostname}:${url.port || "443"}`)} ${identity} \\\n  -verify_return_error ${protocol}${groups ? ` \\\n  -groups ${quote(groups)}` : ""} </dev/null`,
-    http: `curl --silent --show-error --max-time 20 \\\n  --output observed.json --write-out 'HTTP %{http_code}\\n' \\\n  ${quote(target.href)}`,
-    go: `go -C clients/go run . -url ${quote(target.href)} -mode ${quote(clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(minimumTLS)} \\\n  -marker 'pqc-demo' -output evidence.json`,
+    http: `${evidenceSetup}\ncurl --silent --show-error --max-time 20 \\\n  --output "$run_dir/observed.json" --write-out 'HTTP %{http_code}\\n' \\\n  ${quote(target.href)}`,
+    go: `${evidenceSetup}\ngo -C clients/go run . -url ${quote(target.href)} -mode ${quote(clientMode)} \\\n  -scenario ${quote(scenarioId)} -declared-min-tls ${quote(minimumTLS)} \\\n  -marker 'pqc-demo' -output "$run_dir/evidence.json"`,
   };
 }

@@ -133,12 +133,14 @@ test("the diagram marks a predicted TLS rejection before HTTP forwarding", async
 });
 
 test("the updated simulator works when earlier module URLs are cached", async ({ page }) => {
-  await page.route(/\/assets\/(?:simulator|i18n|scenarios|diagram)\.mjs(?:\?v=azure-verification)?$/, route => route.fulfill({
+  await page.route(/\/assets\/(?:simulator|commands|i18n|scenarios|diagram)\.mjs(?:\?v=(?:azure-verification|azure-results))?$/, route => route.fulfill({
     contentType: "text/javascript",
     body: "export {};",
   }));
   await open(page, "en");
   await expect(page.locator("#minimum-help")).toContainText("configured in Azure");
+  await expect(page.locator("#http-command")).toContainText('--output "$run_dir/observed.json"');
+  await expect(page.locator("#go-command")).toContainText('-output "$run_dir/evidence.json"');
   await page.locator("#connection-method").selectOption("tls12");
   await expect(page.locator("#command")).toContainText("-tls1_2");
 });

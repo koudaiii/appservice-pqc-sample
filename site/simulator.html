@@ -5,17 +5,18 @@
   <meta name="referrer" content="no-referrer">
   <title>App Service PQC Verification Method</title>
   <link rel="stylesheet" href="assets/styles.css">
-  <!-- Load the page logic, diagram, translations, and scenario registry from the same revision. -->
+  <!-- Load the verification modules from the same revision. -->
   <script type="importmap">
     {
       "imports": {
-        "./assets/diagram.mjs": "./assets/diagram.mjs?v=azure-results",
-        "./assets/i18n.mjs": "./assets/i18n.mjs?v=azure-results",
-        "./assets/scenarios.mjs": "./assets/scenarios.mjs?v=azure-results"
+        "./assets/commands.mjs": "./assets/commands.mjs?v=temp-evidence",
+        "./assets/diagram.mjs": "./assets/diagram.mjs?v=temp-evidence",
+        "./assets/i18n.mjs": "./assets/i18n.mjs?v=temp-evidence",
+        "./assets/scenarios.mjs": "./assets/scenarios.mjs?v=temp-evidence"
       }
     }
   </script>
-  <script type="module" src="assets/simulator.mjs?v=azure-results"></script>
+  <script type="module" src="assets/simulator.mjs?v=temp-evidence"></script>
 </head>
 <body>
 <header><nav aria-label="Main"><a class="brand" href="index.html" data-local-link data-i18n="brand"></a>
