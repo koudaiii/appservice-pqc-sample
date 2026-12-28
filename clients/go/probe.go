@@ -19,37 +19,51 @@ import (
 )
 
 var version = "dev"
-var errNotHybrid = errors.New("negotiated key exchange is not X25519MLKEM768")
 
 type probeOptions struct {
-	URL, Mode, ScenarioID, DeclaredMinTLS, Marker string
-	RootCAs                                       *x509.CertPool
+	URL, Mode, RequestedGroup, ScenarioID, DeclaredMinTLS, Marker string
+	RootCAs                                                       *x509.CertPool
 }
 
-func validateOptions(opts probeOptions) error {
+func validateOptions(opts probeOptions) (tls.CurveID, error) {
 	u, err := url.Parse(opts.URL)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
-		return errors.New("provide an HTTPS URL without user information or a fragment")
+		return 0, errors.New("provide an HTTPS URL without user information or a fragment")
 	}
 	switch opts.Mode {
 	case "only", "preferred", "classical", "tls12":
 	default:
-		return errors.New("mode must be only, preferred, classical or tls12")
+		return 0, errors.New("mode must be only, preferred, classical or tls12")
 	}
 	switch opts.ScenarioID {
 	case "", "compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary", "minimum-tls-version":
 	default:
-		return errors.New("unknown scenario identifier")
+		return 0, errors.New("unknown scenario identifier")
 	}
 	switch opts.DeclaredMinTLS {
 	case "", "unknown", "1.2", "1.3":
 	default:
-		return errors.New("declared minimum TLS must be 1.2, 1.3 or unknown")
+		return 0, errors.New("declared minimum TLS must be 1.2, 1.3 or unknown")
 	}
 	if len(opts.Marker) > 256 || strings.ContainsAny(opts.Marker, "\r\n") {
-		return errors.New("marker must be at most 256 bytes without line breaks")
+		return 0, errors.New("marker must be at most 256 bytes without line breaks")
 	}
-	return nil
+	if opts.Mode != "only" {
+		if opts.RequestedGroup != "" {
+			return 0, errors.New("-group requires -mode only")
+		}
+		return 0, nil
+	}
+	switch opts.RequestedGroup {
+	case "", "X25519MLKEM768":
+		return tls.X25519MLKEM768, nil
+	case "SecP256r1MLKEM768":
+		return tls.SecP256r1MLKEM768, nil
+	case "SecP384r1MLKEM1024":
+		return tls.SecP384r1MLKEM1024, nil
+	default:
+		return 0, errors.New("-group must be X25519MLKEM768, SecP256r1MLKEM768 or SecP384r1MLKEM1024")
+	}
 }
 
 func failureStage(err error, fallback string) string {
@@ -68,7 +82,8 @@ func failureStage(err error, fallback string) string {
 }
 
 func probe(ctx context.Context, opts probeOptions) result {
-	r := result{SchemaVersion: 1, URL: opts.URL, Mode: opts.Mode, Time: time.Now().UTC().Format(time.RFC3339Nano), ScenarioID: opts.ScenarioID}
+	r := result{SchemaVersion: 1, URL: opts.URL, Mode: opts.Mode, RequestedGroup: opts.RequestedGroup,
+		Time: time.Now().UTC().Format(time.RFC3339Nano), ScenarioID: opts.ScenarioID}
 	r.Tool.Name, r.Tool.Version, r.Tool.GoVersion = "appservice-pqc-client", version, runtime.Version()
 	r.DeclaredConfig.Source, r.DeclaredConfig.MinTLSVersion = "user", opts.DeclaredMinTLS
 	if r.DeclaredConfig.MinTLSVersion == "" {
@@ -76,14 +91,16 @@ func probe(ctx context.Context, opts probeOptions) result {
 	}
 	r.TLS = tlsEvidence{Handshake: "not-started", CertificateValidation: "not-observed"}
 	r.HTTP = httpEvidence{RequestState: "not-sent", ResponseValidation: "not-received"}
-	if err := validateOptions(opts); err != nil {
+	requiredGroup, err := validateOptions(opts)
+	if err != nil {
 		r.Error, r.Failure = err.Error(), &failureInfo{Stage: "input", Message: err.Error()}
 		return r
 	}
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: opts.RootCAs}
 	switch opts.Mode {
 	case "only":
-		cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+		cfg.MaxVersion = tls.VersionTLS13
+		cfg.CurvePreferences = []tls.CurveID{requiredGroup}
 	case "classical":
 		cfg.CurvePreferences = []tls.CurveID{tls.X25519, tls.CurveP256}
 	case "tls12":
@@ -139,9 +156,9 @@ func probe(ctx context.Context, opts probeOptions) result {
 			observedTLS = tlsEvidence{Handshake: "succeeded", Version: tls.VersionName(state.Version),
 				Group: state.CurveID.String(), CertificateValidation: "passed"}
 			mu.Unlock()
-			if opts.Mode == "only" && state.CurveID != tls.X25519MLKEM768 {
+			if requiredGroup != 0 && state.CurveID != requiredGroup {
 				conn.Close()
-				err := fmt.Errorf("%w (got %v)", errNotHybrid, state.CurveID)
+				err := fmt.Errorf("negotiated key exchange is not %v (got %v)", requiredGroup, state.CurveID)
 				markFailure(err, "tls")
 				return nil, err
 			}
@@ -189,7 +206,7 @@ func probe(ctx context.Context, opts probeOptions) result {
 	}
 	defer resp.Body.Close()
 	r.HTTPStatus, r.HTTP.Status = resp.StatusCode, resp.StatusCode
-	r.OK = resp.StatusCode < 500 && (opts.Mode != "only" || r.Group == "X25519MLKEM768")
+	r.OK = resp.StatusCode < 500 && (requiredGroup == 0 || r.Group == requiredGroup.String())
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 65537))
 	if err != nil {
 		r.OK, r.Error = false, err.Error()

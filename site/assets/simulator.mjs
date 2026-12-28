@@ -32,7 +32,7 @@ function update() {
   } catch {
     $("target-error").textContent = t("invalidTarget");
   }
-  for (const [id, key] of [["command", "tls"], ["http-command", "http"], ["go-command", "go"]]) {
+  for (const [id, key] of [["command", "tls"], ["http-command", "http"], ["go-command", "go"], ["go-hybrid-command", "goHybrid"]]) {
     $(id).textContent = commands ? commands[key] : t("invalidTarget");
   }
 }

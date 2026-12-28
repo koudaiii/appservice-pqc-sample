@@ -79,6 +79,22 @@ for (const lang of ["ja", "en"]) {
       : "Record the same connection (optional: Go CLI)" })).toBeVisible();
   });
 
+  test(`Go group comparison shows the measured alert and runnable probes (${lang})`, async ({ page }) => {
+    await open(page, lang);
+    await page.locator("#connection-method").selectOption("tls12");
+    await page.locator("#minimum").selectOption("1.2");
+    const comparison = page.locator("#go-hybrid-comparison");
+    await expect(comparison.getByRole("heading", { name: lang === "ja"
+      ? "別のハイブリッドグループを単独で試す" : "Test other hybrid groups individually" })).toBeVisible();
+    const observation = comparison.locator("[data-lang]:visible");
+    await expect(observation).toContainText(/SecP256r1MLKEM768.*SecP384r1MLKEM1024.*protocol_version.*70/);
+    const command = comparison.locator("pre");
+    await expect(command).toContainText("https://demo.example/api/inspect?scenario=compatible-client");
+    await expect(command).toContainText("for group in SecP256r1MLKEM768 SecP384r1MLKEM1024");
+    await expect(command).toContainText(`-mode 'only' -group "$group"`);
+    await expect(command).toContainText("-declared-min-tls '1.2'");
+  });
+
   test(`split workspace keeps settings next to explanations while scrolling (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await open(page, lang);
@@ -133,7 +149,7 @@ test("the diagram marks a predicted TLS rejection before HTTP forwarding", async
 });
 
 test("the updated simulator works when earlier module URLs are cached", async ({ page }) => {
-  await page.route(/\/assets\/(?:simulator|commands|i18n|scenarios|diagram)\.mjs(?:\?v=(?:azure-verification|azure-results|temp-evidence))?$/, route => route.fulfill({
+  await page.route(/\/assets\/(?:simulator|commands|i18n|scenarios|diagram)\.mjs(?:\?v=(?:azure-verification|azure-results|temp-evidence|primary-language))?$/, route => route.fulfill({
     contentType: "text/javascript",
     body: "export {};",
   }));
@@ -141,6 +157,7 @@ test("the updated simulator works when earlier module URLs are cached", async ({
   await expect(page.locator("#minimum-help")).toContainText("configured in Azure");
   await expect(page.locator("#http-command")).toContainText('--output "$run_dir/observed.json"');
   await expect(page.locator("#go-command")).toContainText('-output "$run_dir/evidence.json"');
+  await expect(page.locator("#go-hybrid-command")).toContainText('-output "$run_dir/$group.json"');
   await page.locator("#connection-method").selectOption("tls12");
   await expect(page.locator("#command")).toContainText("-tls1_2");
 });
@@ -233,6 +250,7 @@ test("unsupported origins do not generate executable CLI commands", async ({ pag
     await expect(page.locator("#command")).not.toContainText("openssl s_client");
     await expect(page.locator("#http-command")).not.toContainText("curl ");
     await expect(page.locator("#go-command")).not.toContainText("go -C");
+    await expect(page.locator("#go-hybrid-command")).not.toContainText("go -C");
     await expect(page.locator("#target-error")).not.toBeEmpty();
   }
 });

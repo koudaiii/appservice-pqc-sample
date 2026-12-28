@@ -22,12 +22,13 @@ set -uo pipefail
 usage() {
   cat <<'USAGE'
 Usage: bash scripts/verify-pqc.sh --host <fqdn> [--host <fqdn> ...] [--min-tls 1.2|1.3]
-                                  [--port <port>] [--json]
+                                  [--port <port>] [--compare-hybrid-groups] [--json]
 
   --host     App Service のホスト名 (例: myapp.azurewebsites.net, myapp.scm.azurewebsites.net,
              www.contoso.com)。複数指定可
   --min-tls  App Service に設定した最小 TLS バージョン (既定: 1.3)
   --port     接続ポート (既定: 443)
+  --compare-hybrid-groups  追加のハイブリッド群を個別に比較する
   --json     結果を 1 行 1 ホストの JSON Lines で出力 (監視ツール向け)
   環境変数 OPENSSL で openssl のパスを指定できます。
 USAGE
@@ -37,6 +38,7 @@ OPENSSL="${OPENSSL:-openssl}"
 MIN_TLS="1.3"
 PORT=443
 JSON=false
+COMPARE_GROUPS=false
 HOSTS=()
 
 while [[ $# -gt 0 ]]; do
@@ -44,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     --host) HOSTS+=("${2:?--host に値が必要です}"); shift 2 ;;
     --min-tls) MIN_TLS="${2:?--min-tls に値が必要です}"; shift 2 ;;
     --port) PORT="${2:?--port に値が必要です}"; shift 2 ;;
+    --compare-hybrid-groups) COMPARE_GROUPS=true; shift ;;
     --json) JSON=true; shift ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; echo "ERROR: 不明な引数: $1" >&2; exit 2 ;;
@@ -69,11 +72,28 @@ fi
 TIMEOUT=""
 if command -v timeout >/dev/null 2>&1; then TIMEOUT="timeout 20"; fi
 
+bounded_openssl() {
+  if [[ -z "$TIMEOUT" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.call(sys.argv[1:], timeout=20))
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+' "$OPENSSL" "$@"
+  else
+    $TIMEOUT "$OPENSSL" "$@"
+  fi
+}
+
 failures=0
 json_checks=""
-report() { # report <PASS|FAIL|INFO|SKIP> <check> <detail>
+report() { # report <PASS|FAIL|INFO|SKIP> <check> <detail> [alert] [observation]
+  local metadata=""
+  [[ -z "${4:-}" ]] || metadata+=",\"alert\":\"$4\""
+  [[ -z "${5:-}" ]] || metadata+=",\"observation\":\"$5\""
   if [[ "$JSON" == false ]]; then printf '  %-4s  %-34s %s\n' "$1" "$2" "$3"; fi
-  json_checks+="$(printf '{"check":"%s","result":"%s","detail":"%s"},' "$2" "$1" "${3//\"/\'}")"
+  json_checks+="$(printf '{"check":"%s","result":"%s","detail":"%s"%s},' "$2" "$1" "${3//\"/\'}" "$metadata")"
   if [[ "$1" == "FAIL" ]]; then failures=$((failures + 1)); fi
   return 0
 }
@@ -97,26 +117,30 @@ server_random_tail() {
 
 # tls_probe <host> <s_client options...>
 # 出力: "<protocol> <group> <verify-code> <cipher> <random-tail>"、不明な失敗: "FAILED"
-#   TLS 1.2 の受信 protocol_version alert は "REJECTED"（相手認証前の観測）。
+#   ServerHello より前の受信 protocol_version alert は "REJECTED"（相手認証前の観測）。
 #   random-tail は -msg を付けたときだけ取れる (取れなければ "-")。
 #   -cipher で指定した暗号スイートをこの OpenSSL が持たない場合は "NOCIPHER"
 tls_probe() {
   local host="$1" out rc proto group verify cipher tail
   shift
-  out="$($TIMEOUT "$OPENSSL" s_client -connect "${host}:${PORT}" -servername "$host" \
+  out="$(bounded_openssl s_client -connect "${host}:${PORT}" -servername "$host" \
     -verify_hostname "$host" "$@" </dev/null 2>&1)" && rc=0 || rc=$?
   if [[ "$out" == *"no cipher match"* ]]; then echo "NOCIPHER"; return 0; fi
   proto="$(printf '%s\n' "$out" | sed -nE 's/^New, (TLSv1\.[0-9]), Cipher is .*/\1/p' | head -n1)"
   if [[ $rc -ne 0 || -z "$proto" ]]; then
-    if [[ $rc -ne 124 && "$*" == *"-tls1_2"* ]] \
-      && grep -qE '^<<< .*Alert.*fatal protocol_version' <<<"$out"; then
+    if [[ $rc -ne 0 && $rc -ne 124 ]] \
+      && grep -qE '^<<< .*Alert.*fatal protocol_version' <<<"$out" \
+      && ! grep -qE '^<<< .*Handshake.*ServerHello' <<<"$out"; then
       echo "REJECTED"
       return 0
     fi
-    if [[ $rc -ne 124 && "$*" == *"-cipher kRSA"* ]] \
+    if [[ $rc -ne 0 && $rc -ne 124 ]] \
       && grep -qE '^<<< .*Alert.*fatal handshake_failure' <<<"$out"; then
-      echo "HANDSHAKE_REJECTED"
-      return 0
+      if [[ "$*" == *"-cipher kRSA"* ]] || { [[ "$*" == *"-tls1_3"* ]] \
+        && ! grep -qE '^<<< .*Handshake.*ServerHello' <<<"$out"; }; then
+        echo "HANDSHAKE_REJECTED"
+        return 0
+      fi
     fi
     echo "FAILED"
     return 0
@@ -183,12 +207,31 @@ for host in "${HOSTS[@]}"; do
     fi
   fi
 
-  # 2) 古典グループのみ: App Service は拒否できないので INFO
-  classical="$(tls_probe "$host" -tls1_3 -groups X25519:prime256v1:secp384r1)"
-  if [[ "$classical" == "FAILED" ]]; then
-    report INFO "classical groups only (TLS 1.3)" "handshake failed (想定外: ネットワーク機器などを確認)"
+  if [[ "$COMPARE_GROUPS" == true ]]; then
+    for requested in SecP256r1MLKEM768 SecP384r1MLKEM1024; do
+      result="$(tls_probe "$host" -tls1_3 -groups "$requested" -verify_return_error -msg)"
+      read -r proto group verify _ <<<"$result"
+      if [[ "$result" == REJECTED ]]; then
+        report INFO "PQ hybrid ($requested)" "peer protocol_version alert (before ServerHello)" protocol_version
+      elif [[ "$proto" == TLSv1.3 && "$group" == "$requested" && "$verify" == 0 ]]; then
+        report PASS "PQ hybrid ($requested)" "$proto / $group"
+      else
+        report FAIL "PQ hybrid ($requested)" "inconclusive (no verified negotiation or peer protocol_version alert)"
+      fi
+    done
+  fi
+
+  # 2) 古典グループのみ: 接続を拒否したかどうかは観測結果として記録する
+  classical="$(tls_probe "$host" -tls1_3 -groups X25519:prime256v1:secp384r1 -verify_return_error -msg)"
+  read -r proto group verify _ <<<"$classical"
+  if [[ "$classical" == REJECTED ]]; then
+    report INFO "classical groups only (TLS 1.3)" "peer protocol_version alert (before ServerHello)" protocol_version rejected
+  elif [[ "$classical" == HANDSHAKE_REJECTED ]]; then
+    report INFO "classical groups only (TLS 1.3)" "peer handshake_failure alert (before ServerHello)" handshake_failure rejected
+  elif [[ "$proto" == TLSv1.3 && "$verify" == 0 && "$group" =~ ^([Xx]25519|prime256v1|secp256r1|secp384r1|P-256|P-384)$ ]]; then
+    report INFO "classical groups only (TLS 1.3)" "$(describe "$classical") (certificate verified)" "" accepted
   else
-    report INFO "classical groups only (TLS 1.3)" "$(describe "$classical") (App Service では拒否できない)"
+    report INFO "classical groups only (TLS 1.3)" "inconclusive (no verified connection or peer rejection)" "" inconclusive
   fi
 
   # 3) TLS 1.2: 最小 TLS バージョンの設定どおりか (-msg で ServerHello も取得する)

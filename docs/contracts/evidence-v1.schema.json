@@ -5,10 +5,17 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "url", "mode", "ok", "time", "scenarioId", "tool", "declaredConfig", "tls", "http"],
+  "dependentSchemas": {
+    "requestedGroup": { "properties": { "mode": { "const": "only" } } }
+  },
   "properties": {
     "schemaVersion": { "const": 1 },
     "url": { "type": "string", "format": "uri", "pattern": "^https://" },
     "mode": { "enum": ["only", "preferred", "classical", "tls12"] },
+    "requestedGroup": {
+      "description": "Explicit single-group restriction for only mode, not an observation. If omitted, only mode requests X25519MLKEM768.",
+      "enum": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"]
+    },
     "ok": { "type": "boolean" },
     "tlsVersion": { "type": "string" },
     "group": { "type": "string" },

@@ -93,5 +93,13 @@ if [[ "$groups" == "X25519MLKEM768" ]]; then
   [[ "$host" == legacy.* ]] && fail
   ok TLSv1.3 "Negotiated TLS1.3 group: X25519MLKEM768" $verify
 fi
+if [[ "$groups" == SecP256r1MLKEM768 || "$groups" == SecP384r1MLKEM1024 ]]; then
+  [[ "${FAKE_ALTERNATIVES:-}" != accepted ]] || ok TLSv1.3 "Negotiated TLS1.3 group: $groups" $verify
+  arrow='<<<'
+  if [[ "${FAKE_ALTERNATIVES:-}" == local-alert && "$groups" == SecP256r1MLKEM768 ]]; then arrow='>>>'; fi
+  [[ "$args" != *-msg* ]] || echo "$arrow TLS 1.2, Alert [length 0002], fatal protocol_version"
+  echo 'error:0A00042E:SSL routines::tlsv1 alert protocol version'
+  exit 1
+fi
 [[ "$host" == pqonly.* ]] && fail
 ok TLSv1.3 "Peer Temp Key: X25519, 253 bits" $verify

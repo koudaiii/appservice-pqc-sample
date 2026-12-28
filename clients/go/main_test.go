@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/tls"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -12,6 +13,8 @@ func TestCLIArgumentsAndOldModes(t *testing.T) {
 	for _, args := range [][]string{
 		{}, {"-url", "http://example.test"}, {"-url", "https://example.test", "-mode", "invalid"},
 		{"-url", "https://example.test", "-scenario", "H2"}, {"-url", "https://example.test", "-declared-min-tls", "1.0"},
+		{"-url", "https://example.test", "-group", "X25519"},
+		{"-url", "https://example.test", "-mode", "classical", "-group", "SecP256r1MLKEM768"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := runCLI(args, &out, &errOut); code != 2 {
@@ -26,6 +29,23 @@ func TestCLIArgumentsAndOldModes(t *testing.T) {
 		if json.Unmarshal(out.Bytes(), &r) != nil || r.Mode != mode || code != 1 {
 			t.Fatalf("old flags must still produce JSON on failure: code=%d out=%s", code, &out)
 		}
+	}
+}
+
+func TestCLIRecordsRejectedRequestedGroup(t *testing.T) {
+	url, _, requests := startControlServer(t, &tls.Config{MaxVersion: tls.VersionTLS12})
+	var out, errOut bytes.Buffer
+	if code := runCLI([]string{"-url", url, "-group", "SecP256r1MLKEM768"}, &out, &errOut); code != 1 {
+		t.Fatalf("want handshake failure exit 1, got %d: %s", code, &errOut)
+	}
+	var r result
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.RequestedGroup != "SecP256r1MLKEM768" || r.TLS.Group != "" || r.TLS.Handshake != "failed" ||
+		r.Failure == nil || r.Failure.Stage != "tls" || r.Failure.Message != "remote error: tls: protocol version not supported" ||
+		r.HTTP.RequestState != "not-sent" || requests.Load() != 0 {
+		t.Fatalf("failed TLS must record the requested group and peer alert, without sending HTTP: %+v", r)
 	}
 }
 

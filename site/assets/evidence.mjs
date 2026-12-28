@@ -7,6 +7,8 @@ const short = value => string(value) && [...value].length <= 256;
 const oneOf = (value, choices) => choices.includes(value);
 const has = (value, key) => Object.hasOwn(value, key);
 const headers = ["host", "accept", "content-type", "x-demo-marker", "x-forwarded-proto", "x-forwarded-port", "x-original-host"];
+const defaultHybridGroup = "X25519MLKEM768";
+const hybridGroups = [defaultHybridGroup, "SecP256r1MLKEM768", "SecP384r1MLKEM1024"];
 function shape(value, required, optional = []) {
   assert(isObject(value));
   assert(required.every(key => has(value, key)));
@@ -44,10 +46,11 @@ export function parseEvidence(text) {
   assert(string(text) && new TextEncoder().encode(text).length <= 1048576, "Evidence exceeds 1 MiB");
   const value = JSON.parse(text);
   shape(value, ["schemaVersion", "url", "mode", "ok", "time", "scenarioId", "tool", "declaredConfig", "tls", "http"],
-    ["tlsVersion", "group", "httpStatus", "error", "failure"]);
+    ["requestedGroup", "tlsVersion", "group", "httpStatus", "error", "failure"]);
   assert(value.schemaVersion === 1 && typeof value.ok === "boolean" && timestamp(value.time));
   target(value.url);
   assert(oneOf(value.mode, ["only", "preferred", "classical", "tls12"]) && oneOf(value.scenarioId, ["", ...scenarioIds]));
+  if (has(value, "requestedGroup")) assert(value.mode === "only" && oneOf(value.requestedGroup, hybridGroups));
   shape(value.tool, ["name", "version", "goVersion"]);
   assert(value.tool.name === "appservice-pqc-client" && string(value.tool.version) && value.tool.version.length > 0
     && string(value.tool.goVersion) && value.tool.goVersion.length > 0);
@@ -65,9 +68,9 @@ export function parseEvidence(text) {
     assert(value.tls.certificateValidation === "passed" && string(value.tls.group)
       && oneOf(value.tls.version, ["TLS 1.2", "TLS 1.3"]));
     assert(value.tls.version === (value.mode === "tls12" ? "TLS 1.2" : "TLS 1.3"), "TLS version contradicts mode");
-    if (value.mode === "only") assert(value.tls.group === "X25519MLKEM768");
+    if (value.mode === "only") assert(value.tls.group === (value.requestedGroup ?? defaultHybridGroup));
     if (value.mode === "classical") assert(oneOf(value.tls.group, ["X25519", "CurveP256"]));
-    if (value.mode === "tls12") assert(value.tls.group !== "X25519MLKEM768");
+    if (value.mode === "tls12") assert(!oneOf(value.tls.group, hybridGroups));
   }
   shape(value.http, ["requestState", "responseValidation"], ["status", "inspection", "error"]);
   assert(oneOf(value.http.requestState, ["sent", "not-sent", "unknown"]));
@@ -94,7 +97,6 @@ export function parseEvidence(text) {
   if (value.http.requestState === "sent") assert(value.tls.handshake === "succeeded");
   if (value.ok) {
     assert(status(value.http.status) && value.http.status < 500 && value.tls.handshake === "succeeded");
-    if (value.mode === "only") assert(value.tls.group === "X25519MLKEM768");
   }
   if (has(value, "error")) assert(string(value.error));
   if (has(value.http, "error")) assert(string(value.http.error));
@@ -110,7 +112,8 @@ export function compareEvidence(conditions, evidence) {
   const result = (status, rationaleKey) => ({ status, rationaleKey });
   try {
     if (target(conditions.targetUrl) !== target(evidence.url) || conditions.scenarioId !== evidence.scenarioId
-      || conditions.clientMode !== evidence.mode || conditions.minimumTLS !== evidence.declaredConfig?.minTlsVersion) {
+      || conditions.clientMode !== evidence.mode || conditions.minimumTLS !== evidence.declaredConfig?.minTlsVersion
+      || (evidence.requestedGroup ?? defaultHybridGroup) !== defaultHybridGroup) {
       return result("not-comparable", "contextMismatch");
     }
   } catch {
@@ -124,7 +127,7 @@ export function compareEvidence(conditions, evidence) {
     return result("inconclusive", "observationIncomplete");
   }
   if (prediction.connection === "conditional") return result("inconclusive", "predictionConditional");
-  const observedGroup = evidence.tls.group === "X25519MLKEM768" ? "hybrid"
+  const observedGroup = evidence.tls.group === defaultHybridGroup ? "hybrid"
     : evidence.tls.version === "TLS 1.2" || ["X25519", "CurveP256", "CurveP384", "CurveP521"].includes(evidence.tls.group)
       ? "classical" : "unknown";
   if (observedGroup === "unknown") return result("inconclusive", "observationIncomplete");

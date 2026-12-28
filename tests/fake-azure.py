@@ -17,10 +17,28 @@ if operation == os.environ.get("SCRIPT_AZ_FAIL"):
     sys.exit(7)
 subscription = "11111111-1111-4111-8111-111111111111"
 group = "rg-script-test"
+deleted = Path(os.environ["SCRIPT_AZ_LOG"]).with_suffix(".deleted")
 if operation == "account show":
     print(subscription)
+elif operation == "group list":
+    assert args[args.index("--tag") + 1] == "managed-by=appservice-pqc-sample"
+    groups = {"none": [], "multiple": [group, "rg-other-lab"]}
+    print(json.dumps(groups.get(os.environ.get("SCRIPT_AZ_E2E_GROUPS"), [group])))
+elif operation == "webapp list":
+    host = os.environ.get("SCRIPT_AZ_E2E_HOST", "pq.azurewebsites.net")
+    apps = [{"name": "demo-app", "kind": "app,linux", "host": host, "state": "Running"},
+            {"name": "functions", "kind": "functionapp,linux", "host": "functions.azurewebsites.net", "state": "Running"}]
+    if os.environ.get("SCRIPT_AZ_E2E_APPS") == "multiple":
+        apps.append({"name": "other-app", "kind": "app", "host": "legacy.azurewebsites.net", "state": "Running"})
+    print(json.dumps(apps))
+elif args[:3] == ["webapp", "config", "show"]:
+    assert args[args.index("--query") + 1] == "minTlsVersion"
+    print(os.environ.get("SCRIPT_AZ_E2E_MIN", "1.3"))
 elif operation == "group exists":
-    print("false" if os.environ.get("SCRIPT_AZ_GROUP") == "new" else "true")
+    if deleted.exists():
+        print(os.environ.get("SCRIPT_AZ_AFTER_DELETE", "false"))
+    else:
+        print("false" if os.environ.get("SCRIPT_AZ_GROUP") == "new" else "true")
 elif operation == "group create":
     Path(os.environ["SCRIPT_AZ_CREATED"]).touch()
 elif operation == "group show":
@@ -48,5 +66,7 @@ elif args[:3] == ["deployment", "group", "create"]:
         }))
 elif operation == "resource list":
     print("Name: demo-app; Type: Microsoft.Web/sites")
-elif operation not in ("webapp deploy", "group delete"):
+elif operation == "group delete":
+    deleted.touch()
+elif operation != "webapp deploy":
     sys.exit(f"Unexpected fake Azure command: {args}")

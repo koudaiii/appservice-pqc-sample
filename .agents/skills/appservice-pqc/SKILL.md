@@ -31,7 +31,7 @@ Replace `YOUR-APP.azurewebsites.net` with an authorized direct App Service hostn
 
 ```bash
 host='YOUR-APP.azurewebsites.net'
-openssl s_client -connect "$host:443" -servername "$host" \
+openssl s_client -connect "${host}:443" -servername "$host" \
   -verify_hostname "$host" -verify_return_error \
   -tls1_3 -groups X25519MLKEM768 </dev/null
 ```
@@ -49,7 +49,7 @@ curl --silent --show-error --max-time 20 \
   "https://$host/api/inspect?scenario=compatible-client"
 ```
 
-For same-connection evidence, run the following from the root of the lab repository with Go 1.25+. Set `-declared-min-tls` to the Azure setting, or `unknown` if it isn't known.
+For same-connection evidence, run the following from the root of the lab repository with Go 1.26+. Set `-declared-min-tls` to the Azure setting, or `unknown` if it isn't known.
 
 ```bash
 host='YOUR-APP.azurewebsites.net'
@@ -61,18 +61,22 @@ go -C clients/go run . \
   -output "$run_dir/evidence.json"
 ```
 
-In `only` mode the CLI checks the hybrid group before sending HTTP. To confirm same-connection success, require `tls.handshake = succeeded`, `tls.version = TLS 1.3`, `tls.group = X25519MLKEM768`, `tls.certificateValidation = passed`, `http.requestState = sent`, `http.status = 200`, and `http.responseValidation = valid`. `ok: true` alone does not establish these conditions.
+In `only` mode the CLI checks the requested group before sending HTTP. For the default example above, require `tls.handshake = succeeded`, `tls.version = TLS 1.3`, `tls.group = X25519MLKEM768`, `tls.certificateValidation = passed`, `http.requestState = sent`, `http.status = 200`, and `http.responseValidation = valid`. `ok: true` alone does not establish these conditions.
 
-For a full comparison from the repository root, use Bash, Go 1.25+, Python 3, and OpenSSL 3.5+. Use an HTTPS origin on port 443 without a path, query, or credentials, and substitute the configured minimum. The `evidence` child directory must not exist before the script runs.
+To compare hybrid groups, run `-mode only -group SecP256r1MLKEM768` and `-mode only -group SecP384r1MLKEM1024` on separate connections. Use a fresh output path for each run. `requestedGroup` is the requested restriction, not the negotiated group. The December 28, 2026 OpenSSL comparison observed `protocol_version` (70) for both groups on the tested front end. In Go, check `failure.message` for `remote error: tls: protocol version not supported` and `http.requestState` for `not-sent` rather than assuming the same result on another endpoint.
+
+For a full comparison from the repository root, use Bash, Go 1.26+, Python 3, OpenSSL 3.5+, and curl. Use an HTTPS origin on port 443 without a path, query, or credentials, and substitute the configured minimum.
 
 ```bash
 origin='https://YOUR-APP.azurewebsites.net'
-run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
-bash scripts/e2e.sh --url "$origin" --min-tls 1.3 \
-  --output-dir "$run_dir/evidence"
+bash scripts/e2e.sh --url "$origin" --min-tls 1.3
 ```
 
-Read `summary.json` and the individual probe results. `tlsPolicyVerified` compares observations with the user-declared minimum; it does not retrieve or authenticate Azure configuration. Treat a timeout, DNS or certificate error, missing group, or unexplained handshake failure as inconclusive for PQC support. Do not treat missing evidence or a synthetic fixture as a live observation.
+For an authorized Azure lab, `./scripts/e2e.sh --resource-group YOUR-LAB-GROUP` reads the default hostname and minimum TLS without changing configuration. Target arguments take priority over environment settings, which take priority over discovery. With neither, it selects a single lab tagged `managed-by=appservice-pqc-sample` in the signed-in subscription; use an explicit group if there are zero or multiple candidates.
+
+By default, stdout lists `PASS`, `FAIL`, `INFO`, or `SKIP` for each check, separates the curl HTTP observations from the TLS checks, and ends with `RESULT: PASS` or `RESULT: FAIL (count)`. `INFO` rows report observations without requiring a particular outcome. Use `./scripts/e2e.sh -o json` for one JSON document and no text report on stdout. Neither format creates a summary file; use `--output-dir` or `PQC_OUTPUT_DIR` only to retain raw probe files.
+
+In JSON, `tlsPolicyVerified` compares connection observations with the effective minimum, independently of any Azure configuration reported in `azure.minTlsVersion`. Compare individual groups in `hybridGroups`; curl checks the HTTP response separately and does not report a negotiated group. Treat a timeout, DNS or certificate error, missing group, or unexplained handshake failure as inconclusive for PQC support. Do not treat missing evidence or a synthetic fixture as a live observation.
 
 ## Report only what was observed
 

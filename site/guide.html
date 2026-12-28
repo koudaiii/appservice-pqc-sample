@@ -7,15 +7,16 @@
 <meta property="og:description" content="Deploy a dedicated Azure App Service lab, collect TLS and HTTP observations, and clean up its resources.">
 <meta property="og:url" content="https://koudaiii.com/appservice-pqc-sample/guide.html">
 <link rel="canonical" href="https://koudaiii.com/appservice-pqc-sample/guide.html">
-<link rel="stylesheet" href="assets/styles.css"><script type="module" src="assets/i18n.mjs?v=primary-language"></script></head>
+<link rel="stylesheet" href="assets/styles.css"><script type="module" src="assets/i18n.mjs?v=go-hybrid-groups"></script></head>
 <body><header><nav aria-label="Main"><a class="brand" href="index.html" data-local-link data-i18n="brand"></a>
 <a href="simulator.html" data-local-link data-i18n="simulator"></a><a href="guide.html" data-local-link data-i18n="guide"></a>
-<a href="scope.html" data-local-link data-i18n="scope"></a><a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=ja">日本語</a></nav></header>
+<a href="scope.html" data-local-link data-i18n="scope"></a><a href="faq.html" data-local-link data-i18n="faq"></a>
+<a href="https://github.com/koudaiii/appservice-pqc-sample">GitHub</a><a id="language-toggle" href="?lang=ja">日本語</a></nav></header>
 <main><h1 data-i18n="guide"></h1>
 <figure class="panel"><img data-topology src="assets/topology-en.svg" alt="Client → App Service front end → worker"></figure>
 <article data-lang="ja" hidden>
 <section class="panel"><h2>まずローカルで応答を見る</h2>
-<p>Node.js 22+、Python 3、Go 1.25+ を用意します。以下をリポジトリのルートから別々のターミナルで起動します。</p>
+<p>Node.js 22+、Python 3、Go 1.26+ を用意します。以下をリポジトリのルートから別々のターミナルで起動します。</p>
 <p>起動に npm パッケージや社内 registry は不要です。開発用のブラウザーテストだけ Playwright を使います。<code>npm ci</code> は個人の <code>~/.npmrc</code> 等に従い、未設定なら公開 registry を参照します。lockfile は取得先 URL を記録しません。Bash 手順の基準は Ubuntu。macOS は GNU <code>timeout</code> 等を別途用意し、Windows は WSL2 / Linux を使用します。全 OS の実証ではありません。</p>
 <pre><code>./script/server
 node backend/server.mjs</code></pre>
@@ -28,7 +29,7 @@ az account list --query '[].{name:name,id:id}' -o table
   --resource-group rg-appsvc-pqc --location japanwest</code></pre>
 <p>最小 TLS / SCM は既定で 1.3、HTTPS のみ、FTP 無効、E2E TLS 有効、Linux Node 22、SKU B1 です。これらはハイブリッド必須化の設定ではありません。最小 TLS 1.3 では TLS 1.2 の利用者が接続できなくなります。</p>
 <p><code>scripts/deploy</code> は専用グループの作成、Bicep 適用、アプリ配置まで行い、接続 URL を表示します。ZIP は <code>backend/</code> のみを含み、開発依存、証拠、静的サイトは含みません。同じ指定で再配置できます。<code>--sku B1|S1|P0v3|P1v3</code>、<code>--name-prefix</code> を指定でき、CORS が不要なら <code>--allowed-origin</code> を省略します。</p>
-<p>スクリプトはログインや既定 subscription の変更をしません。タグ <code>managed-by=appservice-pqc-sample</code> がない既存グループは拒否し、環境情報をファイルに保存しません。事前にリージョンのクォータを確認してください。失敗時に自動削除はしないため、作成済みリソースを確認してください。</p>
+<p>配置スクリプトはログインや既定 subscription の変更をしません。タグ <code>managed-by=appservice-pqc-sample</code> がない既存グループは拒否し、環境情報をファイルに保存しません。事前にリージョンのクォータを確認してください。失敗時に自動削除はしないため、作成済みリソースを確認してください。</p>
 <pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
 <section class="panel"><h2>検証方法ページの公開</h2>
@@ -37,10 +38,10 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <p>検証方法ページにアプリの HTTPS origin（パスなし）を入力し、Azure に設定した最小 TLS と接続方法を選びます。生成されたコマンドは手元で実行します。</p></section>
 <section class="panel"><h2>同じ接続の証拠を比較する</h2>
 <p>所有または許可を得た接続先だけを使います。検証方法ページの「同一接続の記録（補足：Go CLI）」にあるコマンドを手元で実行し、保存した JSON の TLS 情報と HTTP 応答を確認します。TLS 観測とアプリ UUID は同一 CLI 接続に由来します。実行ごとに別のファイルに保存するので、ページの期待結果と見比べてください。基本の OpenSSL と curl のコマンドは、それぞれ別の接続を確認します。</p>
-<pre><code>run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &amp;&amp;
-bash scripts/e2e.sh --url https://YOUR-APP-HOST \
-  --min-tls 1.3 --output-dir "$run_dir/evidence"</code></pre>
-<p>Go 1.25+、Python 3、ハイブリッド対応 OpenSSL 3.5+、Bash、<code>timeout</code> が必要です。origin は標準の HTTPS ポート 443 です。App Service への TLS 接続を複数の条件で比較し、実行ごとに <code>/tmp</code> の新しい日付付きディレクトリに記録します。終了 0 は観測が揃ったこと、1 は不足・異常、2 は前提不足です。失敗を PQC 非対応の証明にしません。</p>
+<pre><code>./scripts/e2e.sh --resource-group rg-appsvc-pqc</code></pre>
+<p>Go 1.26+、Python 3、OpenSSL 3.5+、curl、Bash が必要です。<code>az login</code> 済みでグループの指定を省略すると、現在のサブスクリプションで専用ラボのタグが付いたグループが1件の場合だけ選びます。Azure の構成は変更しません。<code>--url https://YOUR-APP-HOST --min-tls 1.3</code> で Azure CLI を使わず明示的に指定できます。origin は標準の HTTPS ポート 443 です。</p>
+<p>OpenSSL と Go は3種類のハイブリッド群を個別に比較し、curl は別接続の HTTP 応答を検証します。既定の標準出力では、各確認に <code>PASS</code>（期待どおり）、<code>FAIL</code>（不一致・確認不足）、<code>INFO</code>（合否に影響しない観測）、<code>SKIP</code>（未実施・対象外）を表示します。最後に <code>RESULT: PASS</code> または <code>RESULT: FAIL (件数)</code> が出ます。</p>
+<p><code>-o json</code> を指定すると標準出力は JSON のみになります。終了 0 は観測が揃ったこと、1 は不足・異常、2 は前提不足です。接続失敗だけで PQC 非対応とは断定しません。</p>
 <p><a href="faq.html#azure-results" data-local-link>Azure での実測結果</a>では、ハイブリッド鍵交換と HTTP 応答を同じ接続で確認した例を紹介します。</p></section>
 <section class="panel"><h2>課金と後片付け</h2>
 <p>B1 以上の App Service プランはアプリを停止しても課金が続きます。費用はリージョンと稼働時間等に依存します。<code>scripts/cleanup</code> は明示した subscription とグループの識別タグを確認し、グループと全リソースを表示します。グループ名を正確に入力した場合だけ、グループ全体を削除します。確認の省略はできません。</p>
@@ -51,7 +52,7 @@ bash scripts/e2e.sh --url https://YOUR-APP-HOST \
 </article>
 <article data-lang="en">
 <section class="panel"><h2>Inspect local responses first</h2>
-<p>Use Node.js 22+, Python 3, and Go 1.25+. Start these from the repository root in separate terminals:</p>
+<p>Use Node.js 22+, Python 3, and Go 1.26+. Start these from the repository root in separate terminals:</p>
 <p>No npm packages or corporate registry are needed to run the app or site. Only development browser tests use Playwright. <code>npm ci</code> respects settings such as your <code>~/.npmrc</code>, defaulting to the public registry without an override; the lockfile omits download URLs. Ubuntu is the reference Bash environment. macOS needs prerequisites such as GNU <code>timeout</code>; use WSL2 / Linux for Bash steps on Windows. Not every OS has been verified.</p>
 <pre><code>./script/server
 node backend/server.mjs</code></pre>
@@ -64,7 +65,7 @@ az account list --query '[].{name:name,id:id}' -o table
   --resource-group rg-appsvc-pqc --location japanwest</code></pre>
 <p>Defaults: minimum TLS / SCM 1.3, HTTPS only, FTP disabled, E2E TLS enabled, Linux Node 22, B1 SKU. These settings do not enforce hybrid key exchange. Minimum TLS 1.3 disconnects TLS 1.2 clients.</p>
 <p><code>scripts/deploy</code> creates the dedicated group, applies Bicep, deploys the app, and prints its URL. The ZIP contains only <code>backend/</code>, not development dependencies, evidence, or the static site. Reuse the same arguments to redeploy. Optional flags include <code>--sku B1|S1|P0v3|P1v3</code> and <code>--name-prefix</code>; omit <code>--allowed-origin</code> to disable CORS.</p>
-<p>Scripts neither log in nor change the default subscription. Existing groups without <code>managed-by=appservice-pqc-sample</code> are refused, and environment details are not saved to files. Check regional quota beforehand. Failed operations do not automatically delete created resources; inspect what remains.</p>
+<p>The deploy script neither logs in nor changes the default subscription. It refuses existing groups without <code>managed-by=appservice-pqc-sample</code> and does not save environment details to files. Check regional quota beforehand. Failed operations do not automatically delete created resources; inspect what remains.</p>
 <pre><code>curl --fail https://YOUR-APP-HOST/healthz
 curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></section>
 <section class="panel"><h2>Publish the verification page</h2>
@@ -73,10 +74,10 @@ curl --fail 'https://YOUR-APP-HOST/api/inspect?marker=pqc-demo'</code></pre></se
 <p>Enter the app's HTTPS origin without a path, match the minimum TLS version configured in Azure, and select a connection method. Run the generated command locally.</p></section>
 <section class="panel"><h2>Compare same-connection evidence</h2>
 <p>Use only owned or authorized targets. Run the command under “Record the same connection (optional: Go CLI)” on the verification page and inspect TLS details and HTTP responses in the saved JSON. TLS observations and the app UUID come from the same CLI connection. Each run saves a separate file to compare with the page's expectations. The primary OpenSSL and curl examples each check a separate connection.</p>
-<pre><code>run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &amp;&amp;
-bash scripts/e2e.sh --url https://YOUR-APP-HOST \
-  --min-tls 1.3 --output-dir "$run_dir/evidence"</code></pre>
-<p>Requires Go 1.25+, Python 3, hybrid-capable OpenSSL 3.5+, Bash, and <code>timeout</code>. Use the standard HTTPS port 443. It compares TLS connections to App Service and saves each run in a new dated directory under <code>/tmp</code>. Exit 0 means observations completed; 1 means incomplete observations or errors; 2 means prerequisites are missing. Failure alone does not establish PQC unavailability.</p>
+<pre><code>./scripts/e2e.sh --resource-group rg-appsvc-pqc</code></pre>
+<p>Requires Go 1.26+, Python 3, OpenSSL 3.5+, curl, and Bash. After <code>az login</code>, omit the group to select a single tagged lab in the active subscription. The script does not change Azure configuration. To specify a target without Azure CLI, use <code>--url https://YOUR-APP-HOST --min-tls 1.3</code> with the standard HTTPS port 443.</p>
+<p>OpenSSL and Go compare three hybrid groups individually, while curl verifies an HTTP response on a separate connection. By default stdout shows a status for each check: <code>PASS</code> (met the condition), <code>FAIL</code> (mismatch or missing evidence), <code>INFO</code> (non-failing observation), or <code>SKIP</code> (not run or not applicable). The last line is <code>RESULT: PASS</code> or <code>RESULT: FAIL (count)</code>.</p>
+<p>Use <code>-o json</code> for JSON only on stdout. Exit 0 means observations completed; 1 means incomplete observations or errors; 2 means prerequisites are missing. Failure alone does not establish PQC unavailability.</p>
 <p>See the <a href="faq.html#azure-results" data-local-link>measured results on Azure</a> for an example of hybrid key exchange and an HTTP response recorded on one connection.</p></section>
 <section class="panel"><h2>Billing and cleanup</h2>
 <p>An App Service plan at B1 or above continues billing when the app is stopped. Cost depends on region, time, and other factors. <code>scripts/cleanup</code> checks the explicit subscription and group tag, then displays the group and all resources. It deletes the entire group only after you type its exact name. Confirmation cannot be skipped.</p>

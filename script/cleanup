@@ -16,4 +16,9 @@ if ! IFS= read -r confirmation || [[ "$confirmation" != "$RG" ]]; then
   exit 1
 fi
 "$AZ" group delete --subscription "$SUBSCRIPTION" --name "$RG" --yes --only-show-errors
-echo "Deleted dedicated resource group: $RG"
+if ! exists="$("$AZ" group exists --subscription "$SUBSCRIPTION" --name "$RG" --output tsv --only-show-errors)" \
+  || [[ "$exists" != "false" ]]; then
+  echo "Cleanup not confirmed: Azure did not report the resource group absent." >&2
+  exit 1
+fi
+echo "Deleted dedicated resource group: $RG (confirmed absent)"
