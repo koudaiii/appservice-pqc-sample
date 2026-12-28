@@ -46,17 +46,18 @@ type failureInfo struct {
 }
 
 type result struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	URL           string `json:"url"`
-	Mode          string `json:"mode"`
-	OK            bool   `json:"ok"`
-	TLSVersion    string `json:"tlsVersion,omitempty"`
-	Group         string `json:"group,omitempty"`
-	HTTPStatus    int    `json:"httpStatus,omitempty"`
-	Error         string `json:"error,omitempty"`
-	Time          string `json:"time"`
-	ScenarioID    string `json:"scenarioId"`
-	Tool          struct {
+	SchemaVersion  int    `json:"schemaVersion"`
+	URL            string `json:"url"`
+	Mode           string `json:"mode"`
+	RequestedGroup string `json:"requestedGroup,omitempty"`
+	OK             bool   `json:"ok"`
+	TLSVersion     string `json:"tlsVersion,omitempty"`
+	Group          string `json:"group,omitempty"`
+	HTTPStatus     int    `json:"httpStatus,omitempty"`
+	Error          string `json:"error,omitempty"`
+	Time           string `json:"time"`
+	ScenarioID     string `json:"scenarioId"`
+	Tool           struct {
 		Name      string `json:"name"`
 		Version   string `json:"version"`
 		GoVersion string `json:"goVersion"`

@@ -97,8 +97,9 @@ def diagram1():
     cx, cw, ch = 40, 320, 200
     box(ax, cx, 150, cw, ch, edge=GREEN, fill=LGREEN, lw=3)
     lines(ax, cx + cw / 2, 205, [("管理下のクライアント", 15, GREEN, "bold"),
-                                ("Go 1.25+ / OpenSSL 3.5+ / Python 3.15+", 11.5, TEXT, "normal"),
-                                ("Windows（ハイブリッド有効化済み）", 11.5, TEXT, "normal")], gap=38)
+                                ("Go 1.26+ / OpenSSL 3.5+", 11.5, TEXT, "normal"),
+                                ("Python 3.15+", 11.5, TEXT, "normal"),
+                                ("Windows（ハイブリッド有効化済み）", 11.5, TEXT, "normal")], gap=31)
     box(ax, cx, 450, cw, ch, edge=ORANGE, fill=LORANGE, lw=3)
     lines(ax, cx + cw / 2, 505, [("非対応のクライアント", 15, ORANGE, "bold"),
                                 ("TLS 1.2 のみ / OpenSSL 3.4 以前", 11.5, TEXT, "normal"),

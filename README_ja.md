@@ -34,7 +34,7 @@
 
 ## ローカルで試す
 
-Node.js 22+、Python 3、Go 1.25+ を使用します。別ターミナルでそれぞれ起動します。
+Node.js 22+、Python 3、Go 1.26+ を使用します。別ターミナルでそれぞれ起動します。
 
 静的サイトとアプリの起動に npm パッケージは不要です。npm の開発依存はブラウザーテスト用 Playwright のみです。registry は個人の `~/.npmrc` 等の設定に従い、未設定なら npm 既定の公開 registry を使用します。リポジトリの `.npmrc` は lockfile に環境固有の取得先 URL を記録しない設定だけを行い、バージョンと integrity は保持します。社内 registry や認証設定は必須ではありません。
 
@@ -54,7 +54,7 @@ node backend/server.mjs
 
 ## App Service の受信 TLS を検証する
 
-[LLM 向けの SKILL.md](skills/appservice-pqc/SKILL.md) には、検証コマンドと結果の読み方をまとめています。Agent Skills 対応ツールで読み込むか、一般的な LLM のチャットに Markdown を貼り付けて使えます。
+[LLM 向けの SKILL.md](.agents/skills/appservice-pqc/SKILL.md) には、検証コマンドと結果の読み方をまとめています。Copilot CLI と Codex は `.agents/skills/` から自動検出します。ほかの LLM でも Markdown をチャットに貼り付けて使えます。
 
 所有または許可を得た、観測用アプリを配置済みの接続先だけを使用します。公開デモ URL の既定値はありません。
 
@@ -71,16 +71,45 @@ go -C clients/go run . \
 
 `-declared-min-tls` は Azure 側の設定に合わせてください。このコマンドは Azure の設定を自動取得・変更しません。記録は実行ごとに `/tmp` の新しい日付・時刻付きディレクトリに保存されるため、リポジトリには入りません。
 
+`-mode only` で `-group` を省略すると `X25519MLKEM768` を使います。`-group SecP256r1MLKEM768` または `-group SecP384r1MLKEM1024` を指定すると、そのグループだけを提示します。証拠の `requestedGroup` は指定したグループ、`tls.group` は実際に選ばれたグループです。
+
 ```bash
-# Go と OpenSSL 3.5+ が必要。App Service への複数の TLS 接続を比較
-run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
-bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
-  --min-tls 1.3 --output-dir "$run_dir/evidence"
+# az login 済みの現在のサブスクリプションにある唯一の専用ラボを使用
+./scripts/e2e.sh
+
+# グループを明示するか、Azure CLI を使わず許可済みの origin を指定
+./scripts/e2e.sh --resource-group rg-appsvc-pqc
+./scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net --min-tls 1.3
+
+# テキストではなく JSON だけを標準出力に表示
+./scripts/e2e.sh -o json
 ```
 
-実行ごとに新しい保存先に JSON・標準出力・エラー・`summary.json` を保存します。長期保存が必要な記録は、リポジトリ外の永続的な場所へ移してください。終了 0 は手順の観測が揃ったこと、1 は不足・実行異常、2 は前提不足です。古典 TLS 1.3 の成功は PQC 必須化の反証であり、TLS ポリシー違反ではありません。単なる失敗を意図的な拒否と解釈しません。
+E2E には Go 1.26+、OpenSSL 3.5+、curl、Python 3 が必要です。Azure の情報は読み取るだけで、構成を変更しません。接続先を省略すると、現在のサブスクリプションから `managed-by=appservice-pqc-sample` タグ付きのグループが1件の場合だけ選びます。候補が0件または複数なら `--resource-group`、グループ内に複数の Web アプリがあるなら `--app-name` を指定してください。Azure 経由では既定ホスト名と `minTlsVersion` を取得し、`--min-tls` で照合条件を上書きできます。URL 指定時は Azure CLI を使わず、既定の比較条件は TLS 1.3 です。
 
-最小 TLS 1.3 の拒否確認は受信した `protocol_version` alert を必要とし、ローカル設定エラーやタイムアウトは保留します。alert 自体は相手認証前の観測です。`tlsPolicyVerified` は申告した条件との照合であり、Azure 設定の取得・認証ではありません。
+引数は環境変数 `PQC_URL`、`AZURE_SUBSCRIPTION_ID`、`AZURE_RESOURCE_GROUP`、`AZURE_WEBAPP_NAME`、`PQC_MIN_TLS`、`PQC_OUTPUT_DIR` より優先されます。Azure の接続先を引数で指定した場合は `PQC_URL` より優先されます。結果は標準出力に表示し、中間ファイルは実行後に削除します。生の記録を残す場合だけ、リポジトリ外の新規ディレクトリを `--output-dir` で指定してください。
+
+OpenSSL は最小 TLS と3種類のハイブリッド群の単独提示を確認します。Go は単独提示に加えて優先・古典モードも試し、鍵交換と観測用アプリの HTTP 応答を同じ接続で記録します。curl は別接続でアプリ応答を検証し、鍵交換グループの判定には使いません。受信した `protocol_version` は相手認証前の観測であり、拒否の原因は断定できません。タイムアウトやローカル設定エラーなどは未確認のままです。
+
+既定では UTC の開始時刻と OpenSSL のバージョンに続けて、接続先の見出しの下に TLS 確認を、別のセクションに HTTP 確認を表示します。`PASS` は期待どおり、`FAIL` は条件の不一致または確認不足、`INFO` は合否に影響しない観測、`SKIP` は未実施・対象外です。
+
+出力例（一部抜粋）:
+
+```text
+== pq.example:443
+  PASS  OpenSSL PQ hybrid (X25519MLKEM768)       TLSv1.3 / X25519MLKEM768
+  PASS  OpenSSL server certificate               verify return code 0
+  INFO  OpenSSL PQ hybrid (SecP256r1MLKEM768)    peer protocol_version alert (before ServerHello); certificate not reached
+  PASS  TLS 1.2 policy                           default minimum TLS 1.3; TLS 1.2 rejected (peer protocol_version alert)
+  PASS  Go preferred                             TLS 1.3 / X25519MLKEM768; certificate verified; HTTP 200 (inspector verified)
+
+== HTTP observations (separate connection; TLS group not measured)
+  PASS  curl /api/inspect                        HTTP 200 (inspector verified)
+
+RESULT: PASS
+```
+
+最小 TLS の行は、Azure の設定に対する結果と、指定値で上書きした場合の結果を区別します。最終行は `RESULT: PASS` または `RESULT: FAIL (件数)` です。`-o json` を指定すると標準出力は JSON のみになり、警告は標準エラーに分けます。どちらの形式でも集計ファイルは作成しません。終了 0 は観測完了であり、すべてのグループが受け付けられたことを意味しません。1 は観測不足・実行時エラー、2 は引数や前提のエラーです。JSON の `tlsPolicyVerified` は実接続と有効な最小 TLS 条件を照合した結果で、Azure から取得した `azure.minTlsVersion` とは区別します。TLS 1.3 の古典接続成功は PQC 必須ではないことを示し、最小 TLS ポリシー失敗にはなりません。
 
 ## 配置・公開
 
@@ -92,10 +121,7 @@ bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
 ./scripts/deploy --subscription YOUR-SUBSCRIPTION-ID \
   --resource-group rg-appsvc-pqc --location japanwest
 
-# deploy が表示した App の URL に置き換えて実測（Go 1.25+、OpenSSL 3.5+）
-run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
-bash scripts/e2e.sh --url https://YOUR-APP-HOST \
-  --min-tls 1.3 --output-dir "$run_dir/evidence"
+./scripts/e2e.sh --subscription YOUR-SUBSCRIPTION-ID --resource-group rg-appsvc-pqc
 
 # グループ内の全リソースを表示し、グループ名を入力した場合だけ削除
 ./scripts/cleanup --subscription YOUR-SUBSCRIPTION-ID \
@@ -104,7 +130,7 @@ bash scripts/e2e.sh --url https://YOUR-APP-HOST \
 
 `deploy` は Bicep 適用と backend の ZIP 配置を行い、接続 URL を表示します。最小 TLS / SCM 1.3、B1 が既定です。`--sku B1|S1|P0v3|P1v3` と `--name-prefix` を変更できます。同じ環境への再配置には同じ指定を使ってください。CORS を無効にする場合は `--allowed-origin` を省略します。
 
-両スクリプトは既定 subscription を変更しません。作成したグループに `managed-by=appservice-pqc-sample` を付け、タグのない既存グループは変更・削除しません。タグは専用グループの識別用であり、アクセス制御ではありません。他のリソースを混在させないでください。`cleanup` はグループ全体を削除します。失敗時の自動削除はなく、アプリを停止してもプランの課金は続きます。従来の手動作成環境はこのスクリプトでは管理しません。環境情報はファイルに保存しません。
+両スクリプトは既定 subscription を変更しません。作成したグループに `managed-by=appservice-pqc-sample` を付け、タグのない既存グループは変更・削除しません。タグは専用グループの識別用であり、アクセス制御ではありません。他のリソースを混在させないでください。`cleanup` はグループ全体を削除し、Azure がグループの不存在を返した場合だけ完了を表示します。E2E は削除を行わず、アプリを停止してもプランの課金は続きます。従来の手動作成環境はこのスクリプトでは管理しません。環境情報はファイルに保存しません。
 
 CI は Azure 接続なしで動きます。Pages ワークフローは `main` への更新（PR のマージを含む）で自動起動し、`site/` だけを公開します。観測用アプリや実測の生ログ・JSON は公開しません。手動での再公開も可能です。リポジトリの Pages 設定には GitHub Actions を指定します。
 

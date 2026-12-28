@@ -69,6 +69,9 @@ for (const width of [390, 1440]) {
         await expect(heading).toHaveCSS("font-family", /Georgia/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await expect(page.locator("#language-toggle")).toBeInViewport();
+        const github = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "GitHub", exact: true });
+        await expect(github).toHaveAttribute("href", "https://github.com/koudaiii/appservice-pqc-sample");
+        await expect(github).toBeInViewport();
       }
     }
   });

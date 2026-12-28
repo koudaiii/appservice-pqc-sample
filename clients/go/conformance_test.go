@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -68,6 +69,32 @@ func TestOnlyControlMatrix(t *testing.T) {
 			r := probe(context.Background(), probeOptions{URL: url, Mode: "only", RootCAs: roots})
 			if r.OK != control.ok || r.HTTP.RequestState != control.sent || requests.Load() != control.n {
 				t.Fatalf("want ok=%v sent=%s count=%d, got %+v count=%d", control.ok, control.sent, control.n, r, requests.Load())
+			}
+		})
+	}
+}
+
+func TestOnlyOffersRequestedHybridGroup(t *testing.T) {
+	for _, group := range []tls.CurveID{tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024} {
+		t.Run(group.String(), func(t *testing.T) {
+			cfg := &tls.Config{
+				MinVersion:       tls.VersionTLS13,
+				CurvePreferences: []tls.CurveID{group},
+				GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+					if !slices.Equal(hello.SupportedCurves, []tls.CurveID{group}) ||
+						!slices.Equal(hello.SupportedVersions, []uint16{tls.VersionTLS13}) {
+						t.Errorf("want only TLS 1.3 and %v, got %v and %v", group, hello.SupportedVersions, hello.SupportedCurves)
+					}
+					return nil, nil
+				},
+			}
+			url, roots, requests := startControlServer(t, cfg)
+			r := probe(context.Background(), probeOptions{
+				URL: url + "/api/inspect", Mode: "only", RequestedGroup: group.String(), RootCAs: roots,
+			})
+			if !r.OK || r.TLS.Group != group.String() || r.TLS.CertificateValidation != "passed" ||
+				r.HTTP.ResponseValidation != "valid" || requests.Load() != 1 {
+				t.Fatalf("want one certificate-verified %v connection carrying HTTP, got %+v", group, r)
 			}
 		})
 	}

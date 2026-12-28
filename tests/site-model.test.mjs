@@ -39,6 +39,20 @@ test("supported evidence fixtures parse without changing their meaning", async (
   }
 });
 
+test("single-group evidence separates the requested and negotiated groups", () => {
+  const requestedGroup = "SecP256r1MLKEM768";
+  const failure = parseEvidence(JSON.stringify({...failed, requestedGroup}));
+  assert.equal(failure.requestedGroup, requestedGroup);
+  assert.equal(failure.tls.group, undefined);
+  assert.throws(() => parseEvidence(JSON.stringify({...hybrid, requestedGroup})));
+  assert.throws(() => parseEvidence(JSON.stringify({...classical, requestedGroup})));
+  const value = {...hybrid, requestedGroup, group: requestedGroup, tls: {...hybrid.tls, group: requestedGroup}};
+  const evidence = parseEvidence(JSON.stringify(value));
+  const conditions = {...base, targetUrl: hybrid.url, scenarioId: hybrid.scenarioId,
+    clientMode: "only", frontendHybrid: "available"};
+  assert.equal(compareEvidence(conditions, evidence).status, "not-comparable");
+});
+
 test("malformed or inconsistent evidence is refused", () => {
   const mutations = [
     value => { value.schemaVersion = 2; },

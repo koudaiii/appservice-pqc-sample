@@ -34,7 +34,7 @@ On December 28, 2026, we compared three groups on a direct connection to a Japan
 
 ## Run locally
 
-Use Node.js 22+, Python 3, and Go 1.25+. Run these in separate terminals:
+Use Node.js 22+, Python 3, and Go 1.26+. Run these in separate terminals:
 
 The site and app need no npm packages to run. The only npm development dependency is Playwright for browser tests. Registry selection respects settings such as your `~/.npmrc`; without an override, npm uses its default public registry. The repository's `.npmrc` only omits environment-specific download URLs from the lockfile, retaining versions and integrity. A corporate registry or credentials are not required.
 
@@ -54,7 +54,7 @@ Local HTTP only demonstrates application responses. Use HTTPS and the CLI for re
 
 ## Verify inbound TLS on App Service
 
-The [LLM skill](skills/appservice-pqc/SKILL.md) packages the verification commands and explains how to interpret the evidence. Load it in an Agent Skills-compatible tool or paste the Markdown into an LLM chat.
+The [LLM skill](.agents/skills/appservice-pqc/SKILL.md) packages the verification commands and explains how to interpret the evidence. Copilot CLI and Codex discover it under `.agents/skills/`; you can also paste the Markdown into an LLM chat.
 
 Use only an owned or authorized target with the inspector deployed. There is no default public demo endpoint.
 
@@ -71,16 +71,45 @@ go -C clients/go run . \
 
 Match `-declared-min-tls` to the Azure setting. This command does not read or change Azure settings. Each run saves its record in a new timestamped directory under `/tmp`, outside the repository.
 
+With `-mode only`, omit `-group` to use `X25519MLKEM768`, or pass `-group SecP256r1MLKEM768` or `-group SecP384r1MLKEM1024` to try that group alone. Evidence records an explicit choice as `requestedGroup`; `tls.group` is the group actually negotiated.
+
 ```bash
-# Requires Go and OpenSSL 3.5+. Compares multiple TLS connections to App Service
-run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
-bash scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net \
-  --min-tls 1.3 --output-dir "$run_dir/evidence"
+# After az login, use the only dedicated lab in the active subscription
+./scripts/e2e.sh
+
+# Select a resource group, or provide an authorized origin without using Azure CLI
+./scripts/e2e.sh --resource-group rg-appsvc-pqc
+./scripts/e2e.sh --url https://YOUR-APP.azurewebsites.net --min-tls 1.3
+
+# Request a single JSON document on stdout instead of the terminal report
+./scripts/e2e.sh -o json
 ```
 
-Each run saves evidence, stdout, stderr, and `summary.json` in a fresh directory. Move records you need to keep to a persistent location outside the repository. Exit 0 means the observations completed; 1 means incomplete observations or runtime errors; 2 means missing prerequisites. A successful classical TLS 1.3 connection refutes PQC enforcement; it is not a minimum TLS policy failure. A failed connection alone is not deliberate rejection.
+The E2E run requires Go 1.26+, OpenSSL 3.5+, curl, and Python 3. It reads Azure metadata without modifying resources. Without a target, it selects a single group tagged `managed-by=appservice-pqc-sample` in the active subscription. Use `--resource-group` if there is not exactly one tagged group and `--app-name` if a group has more than one web app. Azure mode uses the app's default hostname and reads `minTlsVersion`; `--min-tls` overrides the comparison condition. Direct URL mode defaults to TLS 1.3 and does not use Azure CLI.
 
-Checking TLS 1.3 minimum rejection requires a received `protocol_version` alert; local configuration errors and timeouts remain inconclusive. The alert precedes peer authentication. `tlsPolicyVerified` compares observations with user-declared conditions, not retrieved or authenticated Azure settings.
+Arguments take priority over environment variables: `PQC_URL`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`, `PQC_MIN_TLS`, and `PQC_OUTPUT_DIR`. An explicit Azure target argument takes priority over `PQC_URL`. The result goes to stdout, and temporary probe files are deleted. Use `--output-dir` to retain the raw per-tool files in a new directory outside the repository.
+
+OpenSSL checks the TLS policy and offers all three hybrid groups individually. Go records the negotiated group and inspector HTTP response on the same connection in addition to the classical and preferred modes. curl verifies the inspector on a separate connection and does not identify its TLS group. A received `protocol_version` alert is an observation before peer authentication, not proof of why the endpoint refused it. Timeouts, local client errors, and other unclassified failures remain inconclusive.
+
+The default terminal report starts with the UTC start time and OpenSSL version, then lists each check under the target or the separate HTTP section. `PASS` means the check met its condition, `FAIL` means it did not or required evidence is missing, `INFO` is a non-failing observation, and `SKIP` is a check that did not run or did not apply.
+
+Example output (excerpt):
+
+```text
+== pq.example:443
+  PASS  OpenSSL PQ hybrid (X25519MLKEM768)       TLSv1.3 / X25519MLKEM768
+  PASS  OpenSSL server certificate               verify return code 0
+  INFO  OpenSSL PQ hybrid (SecP256r1MLKEM768)    peer protocol_version alert (before ServerHello); certificate not reached
+  PASS  TLS 1.2 policy                           default minimum TLS 1.3; TLS 1.2 rejected (peer protocol_version alert)
+  PASS  Go preferred                             TLS 1.3 / X25519MLKEM768; certificate verified; HTTP 200 (inspector verified)
+
+== HTTP observations (separate connection; TLS group not measured)
+  PASS  curl /api/inspect                        HTTP 200 (inspector verified)
+
+RESULT: PASS
+```
+
+The TLS policy row distinguishes a match against the Azure setting from a match against an override. The final line is `RESULT: PASS` or `RESULT: FAIL (count)`. With `-o json`, stdout contains only JSON and warnings go to stderr; neither format creates a summary file. Exit 0 means observations completed, not that every group was accepted; 1 means incomplete observations or runtime errors; 2 means input or prerequisite errors. In JSON, `tlsPolicyVerified` compares network observations with the effective minimum, separately from any `azure.minTlsVersion` read from the control plane. Successful classical TLS 1.3 refutes PQC enforcement, not the minimum TLS policy.
 
 ## Deploy and publish
 
@@ -92,10 +121,7 @@ After `az login`, explicitly select the target to create or redeploy a dedicated
 ./scripts/deploy --subscription YOUR-SUBSCRIPTION-ID \
   --resource-group rg-appsvc-pqc --location japanwest
 
-# Substitute the App URL printed by deploy (Go 1.25+, OpenSSL 3.5+)
-run_dir=$(mktemp -d "/tmp/appservice-pqc-$(date +%Y%m%d-%H%M%S)-XXXXXX") &&
-bash scripts/e2e.sh --url https://YOUR-APP-HOST \
-  --min-tls 1.3 --output-dir "$run_dir/evidence"
+./scripts/e2e.sh --subscription YOUR-SUBSCRIPTION-ID --resource-group rg-appsvc-pqc
 
 # Lists ALL group resources; deletion requires typing the exact group name
 ./scripts/cleanup --subscription YOUR-SUBSCRIPTION-ID \
@@ -104,7 +130,7 @@ bash scripts/e2e.sh --url https://YOUR-APP-HOST \
 
 `deploy` applies Bicep, uploads the backend ZIP, and prints the connection URL. Defaults are minimum app / SCM TLS 1.3 and B1. Options include `--sku B1|S1|P0v3|P1v3` and `--name-prefix`. Reuse the same arguments when redeploying an environment. Omit `--allowed-origin` to disable CORS.
 
-Neither script changes the default subscription. Created groups carry `managed-by=appservice-pqc-sample`; existing unmarked groups cannot be changed or deleted. This tag identifies a dedicated group; it is not access control. Do not mix in other resources: `cleanup` deletes the entire group. Failures do not trigger automatic deletion, and stopping the app does not stop plan billing. Older manually created environments are not managed by these scripts. Environment details are not saved to files.
+Neither script changes the default subscription. Created groups carry `managed-by=appservice-pqc-sample`; existing unmarked groups cannot be changed or deleted. This tag identifies a dedicated group; it is not access control. Do not mix in other resources: `cleanup` deletes the entire group and reports completion only after Azure reports it absent. E2E does not delete anything, and stopping the app does not stop plan billing. Older manually created environments are not managed by these scripts. Environment details are not saved to files.
 
 CI needs no Azure access. The Pages workflow runs automatically on updates to `main`, including PR merges, and publishes only `site/`, not the inspector app or raw measurement logs and JSON. Manual redeployment is also available. Set the repository's Pages source to GitHub Actions.
 

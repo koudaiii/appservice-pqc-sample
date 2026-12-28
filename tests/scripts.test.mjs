@@ -100,13 +100,29 @@ test('cleanup displays scoped resources and deletes only after the exact group n
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /demo-app/);
   assert.match(result.stdout, /11111111-1111-4111-8111-111111111111/);
+  assert.match(result.stdout, /Deleted dedicated resource group: rg-script-test \(confirmed absent\)/);
   const calls = h.calls();
   assert.deepEqual(calls.map(({ args }) => args.slice(0, 2).join(' ')),
-    ['account show', 'group show', 'resource list', 'group delete']);
+    ['account show', 'group show', 'resource list', 'group delete', 'group exists']);
   for (const { args } of calls.slice(1)) {
     assert.equal(args[args.indexOf('--subscription') + 1], subscription);
   }
+  for (const { args } of calls.slice(-2)) {
+    assert.equal(args[args.indexOf('--name') + 1], 'rg-script-test');
+  }
 });
+
+for (const env of [{ SCRIPT_AZ_AFTER_DELETE: 'true' }, { SCRIPT_AZ_FAIL: 'group exists' }]) {
+  test(`cleanup does not report completion when Azure cannot confirm absence ${JSON.stringify(env)}`, (t) => {
+    const h = harness(t, env);
+    const result = h.run('cleanup', target, 'rg-script-test\n');
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout, /Deleted dedicated resource group/);
+    assert.match(result.stderr, /Cleanup not confirmed/);
+    assert.deepEqual(h.calls().slice(-2).map(({ args }) => args.slice(0, 2).join(' ')),
+      ['group delete', 'group exists']);
+  });
+}
 
 for (const input of ['', 'yes\n', 'rg-other\n']) {
   test(`cleanup refuses absent or incorrect confirmation ${JSON.stringify(input)}`, (t) => {

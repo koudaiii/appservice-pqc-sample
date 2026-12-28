@@ -13,7 +13,7 @@ check() { # check <name> <expected-exit> <grep-pattern> <args...>
   else echo "NG   $name (rc=$rc)"; echo "$out" | sed 's/^/     /'; fail=$((fail+1)); fi
 }
 check "対応済みフロントエンドは PASS"           0 "RESULT: PASS"                        --host pq.example
-check "古典は INFO として表示"                  0 "INFO .*X25519 \(App Service"          --host pq.example
+check "古典は INFO として表示"                  0 "INFO .*X25519 \(certificate verified\)" --host pq.example
 check "未展開のフロントエンドは FAIL"           1 "FAIL .*未展開"                        --host legacy.example
 check "minTls 1.3 なのに TLS 1.2 が通れば FAIL" 1 "FAIL .*TLS 1.2 rejected"              --host legacy.example
 check "minTls 1.2 指定なら TLS 1.2 成功で PASS" 1 "PASS .*TLS 1.2 accepted"              --host legacy.example --min-tls 1.2

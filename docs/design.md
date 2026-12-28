@@ -92,14 +92,20 @@ App Service はクライアント〜フロントエンド間で X25519MLKEM768 �
 {"time":"2026-12-05T16:00:00Z","host":"<app>.azurewebsites.net","port":443,"status":"PASS",
  "checks":[{"check":"PQ hybrid (X25519MLKEM768)","result":"PASS","detail":"TLSv1.3 / X25519MLKEM768"},
            {"check":"server certificate","result":"PASS","detail":"verify return code 0"},
-           {"check":"classical groups only (TLS 1.3)","result":"INFO","detail":"TLSv1.3 / X25519 (App Service では拒否できない)"},
+           {"check":"classical groups only (TLS 1.3)","result":"INFO","detail":"TLSv1.3 / X25519 (certificate verified)","observation":"accepted"},
            {"check":"TLS 1.2 rejected","result":"PASS","detail":"peer protocol_version alert (相手認証前の観測)"},
            {"check":"downgrade sentinel (TLS 1.2)","result":"SKIP","detail":"TLS 1.2 が確立していないため対象外"}]}
 ```
 
 `status` は `checks` に FAIL が 1 つでもあれば `FAIL`。INFO と SKIP は判定に含めない。
 
-最小 TLS 1.3 の確認では、受信した `protocol_version` alert を観測した場合だけ TLS 1.2 拒否を PASS にする。ローカル暗号設定エラー、タイムアウト、その他の handshake failure は未確認として FAIL にする。alert は相手認証前であり、Azure の設定取得や全フロントエンドの保証ではない。`e2e.sh` の `tlsPolicyVerified` も利用者の申告とこの接続観測の照合であり、設定の認証ではない。
+最小 TLS 1.3 の確認では、受信した `protocol_version` alert を観測した場合だけ TLS 1.2 拒否を PASS にする。ローカル暗号設定エラー、タイムアウト、その他の handshake failure は未確認として FAIL にする。alert は相手認証前であり、Azure の設定取得や全フロントエンドの保証ではない。
+
+`e2e.sh` は URL 指定がなければ Azure CLI で対象 Web アプリを読み取る。引数、環境変数、自動検出の順で選び、グループの自動検出は現在のサブスクリプションで `managed-by=appservice-pqc-sample` が付いた1件に限定する。
+
+既定の標準出力では、`== ホスト:443` の下に OpenSSL と Go の確認を並べ、curl の HTTP 確認は別セクションに表示する。各行は `PASS`（条件を満たす）、`FAIL`（不一致・確認不足）、`INFO`（合否に影響しない観測）、`SKIP`（未実施・対象外）のいずれかで始まり、最後に `RESULT: PASS` または `RESULT: FAIL (件数)` を表示する。
+
+`-o json` を選んだときだけ標準出力に JSON を1件出力する。`azure.minTlsVersion` はコントロールプレーンの取得値、`tlsPolicyVerified` は有効な比較条件と実接続との照合結果。`hybridGroups` には OpenSSL と Go が単独提示したグループごとの観測を並べる。証明書検証付きの成立と、HTTP を送信していない受信 `protocol_version` の観測とを区別する。curl は別接続の HTTP 観測であり、鍵交換の根拠にはしない。
 
 | check | result | 条件 |
 |---|---|---|
@@ -134,11 +140,11 @@ App Service はクライアント〜フロントエンド間で X25519MLKEM768 �
 
 ## 4. インターフェース仕様
 
-HTTP API は上記の観測用アプリ。CLI はその接続の TLS 証拠を採取する。Go の追加モードは `classical` / `tls12`、追加フラグは `-scenario` / `-declared-min-tls` / `-marker` / `-output`（新規ファイル限定）。`declared-min-tls` は利用者の申告であり Azure 設定の取得ではない。
+HTTP API は上記の観測用アプリ。CLI はその接続の TLS 証拠を採取する。Go 1.26 以上の CLI の追加モードは `classical` / `tls12`、追加フラグは `-scenario` / `-declared-min-tls` / `-marker` / `-output`（新規ファイル限定）。`declared-min-tls` は利用者の申告であり Azure 設定の取得ではない。`-mode only` では `-group` で `X25519MLKEM768`（既定）、`SecP256r1MLKEM768`、`SecP384r1MLKEM1024` のいずれか1つに限定できる。指定値は `requestedGroup` に記録し、実際の選択を示す `tls.group` とは区別する。
 
 | コマンド | 引数 | 終了コード |
 |---|---|---|
-| `go run ./clients/go` | `-url <https URL>` `-mode only\|preferred` | 0 成功 / 1 PQ で確立できない・HTTP エラー / 2 引数エラー |
+| `go -C clients/go run .` | `-url <https URL>` `-mode only\|preferred\|classical\|tls12`、`-group <group>` は `only` のみ | 0 成功 / 1 接続失敗・HTTP エラー / 2 引数エラー（CLI 本体の終了コード） |
 | `python3 clients/python/pq_client.py` | `<https URL>` `--mode only\|preferred` | 0 成功 / 1 同上 / 2 Python 3.15 未満・OpenSSL 3.5 未満・引数エラー |
 | `scripts/verify-pqc.sh` | `--host <fqdn>`(複数可) `--min-tls 1.2\|1.3` `--port` `--json` | 0 全 PASS / 1 FAIL あり / 2 OpenSSL 3.5 未満・引数エラー |
 | `scripts/client-conformance.sh` | `--client '<{url} を含むコマンド>'` `--port-base <port>` `--verbose` | 0 全 PASS / 1 FAIL または確認不能 / 2 OpenSSL 3.5 未満・引数エラー・証明書作成失敗・ポート使用中・テストサーバー起動失敗 |
@@ -148,13 +154,13 @@ HTTP API は上記の観測用アプリ。CLI はその接続の TLS 証拠を�
 | 項目 | 値 |
 |---|---|
 | ClientHello `supported_versions` | TLS 1.3 のみ |
-| `supported_groups` | X25519MLKEM768 (0x11EC) のみ |
-| `key_share` | X25519MLKEM768。使用するライブラリが生成する |
-| サーバーが選べない場合 | handshake_failure。古典での再接続はしない |
+| `supported_groups` | 指定グループのみ（既定は X25519MLKEM768、0x11EC） |
+| `key_share` | 指定したグループの鍵共有値をライブラリが生成する |
+| サーバーが選べない場合 | ハンドシェイクは成立しない。アラートは接続先によって異なり、古典での再接続はしない |
 
 ## 5. 処理フロー
 
-### 5.1 クライアント (only モード)
+### 5.1 クライアント (only モード、既定グループの例)
 
 ```
 start

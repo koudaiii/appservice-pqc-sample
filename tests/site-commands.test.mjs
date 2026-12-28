@@ -72,6 +72,21 @@ go() { capture_output "$@"; }
   }
 });
 
+test("both Go group probes run and record separately even if the first fails", (t) => {
+  const {goHybrid} = buildCommands({...base, origin: "https://o'brien.example:8443", clientMode: "tls12",
+    scenarioId: "minimum-tls-version", minimumTLS: "unknown"});
+  const stub = `go() { printf '%s\\n' "$*"; return 1; }\n`;
+  const run = spawnSync("bash", ["-ec", stub + goHybrid], {encoding: "utf8", timeout: 5000});
+  assert.ifError(run.error);
+  const [notice, ...commands] = run.stdout.trimEnd().split("\n");
+  const dir = notice.match(/^Output directory: (\/tmp\/appservice-pqc-\d{8}-\d{6}-\w{6})$/)?.[1];
+  assert.ok(dir, notice);
+  t.after(() => rmdirSync(dir));
+  assert.equal(run.status, 1, run.stderr);
+  assert.deepEqual(commands, ["SecP256r1MLKEM768", "SecP384r1MLKEM1024"].map(group =>
+    `-C clients/go run . -url https://o'brien.example:8443/api/inspect?scenario=compatible-client -mode only -group ${group} -scenario compatible-client -declared-min-tls unknown -marker pqc-demo -output ${dir}/${group}.json`));
+});
+
 test("custom ports and scenario changes reach each command", () => {
   const {tls, http, go} = buildCommands({...base, origin: "https://demo.example:8443/", scenarioId: "client-requires-pqc"});
   assert.ok(tls.includes("-connect 'demo.example:8443'"));

@@ -15,20 +15,21 @@
   <script type="importmap">
     {
       "imports": {
-        "./assets/commands.mjs": "./assets/commands.mjs?v=primary-language",
-        "./assets/diagram.mjs": "./assets/diagram.mjs?v=primary-language",
-        "./assets/i18n.mjs": "./assets/i18n.mjs?v=primary-language",
-        "./assets/scenarios.mjs": "./assets/scenarios.mjs?v=primary-language"
+        "./assets/commands.mjs": "./assets/commands.mjs?v=go-hybrid-groups",
+        "./assets/diagram.mjs": "./assets/diagram.mjs?v=go-hybrid-groups",
+        "./assets/i18n.mjs": "./assets/i18n.mjs?v=go-hybrid-groups",
+        "./assets/scenarios.mjs": "./assets/scenarios.mjs?v=go-hybrid-groups"
       }
     }
   </script>
-  <script type="module" src="assets/simulator.mjs?v=primary-language"></script>
+  <script type="module" src="assets/simulator.mjs?v=go-hybrid-groups"></script>
 </head>
 <body>
 <header><nav aria-label="Main"><a class="brand" href="index.html" data-local-link data-i18n="brand"></a>
   <a href="simulator.html" aria-current="page" data-local-link data-i18n="simulator"></a>
   <a href="guide.html" data-local-link data-i18n="guide"></a><a href="scope.html" data-local-link data-i18n="scope"></a>
-  <a href="faq.html" data-local-link data-i18n="faq"></a><a id="language-toggle" href="?lang=ja">日本語</a></nav></header>
+  <a href="faq.html" data-local-link data-i18n="faq"></a><a href="https://github.com/koudaiii/appservice-pqc-sample">GitHub</a>
+  <a id="language-toggle" href="?lang=ja">日本語</a></nav></header>
 <main class="verification-page">
   <div class="eyebrow">APP SERVICE DIRECT · DESIGN LAB</div>
   <h1 data-i18n="methodTitle"></h1><p class="lead" data-i18n="methodIntro"></p>
@@ -64,6 +65,19 @@
       <p data-i18n="goCommandHelp"></p><p class="muted" data-i18n="cliHelp"></p>
       <pre id="go-command"></pre>
       <ul><li data-i18n="checkTLS"></li><li data-i18n="checkHTTP"></li><li data-i18n="checkControls"></li></ul>
+      <div id="go-hybrid-comparison">
+        <div data-lang="ja" hidden>
+          <h4>別のハイブリッドグループを単独で試す</h4>
+          <p><time datetime="2026-12-29">2026年12月29日</time>、Go 1.26.5 で西日本の Linux App Service（B1、最小 TLS 1.3）に直接接続しました。対照の <code>X25519MLKEM768</code> は TLS 1.3 で成立しました。<code>SecP256r1MLKEM768</code> と <code>SecP384r1MLKEM1024</code> をそれぞれ単独で提示すると、どちらも相手から <code>protocol_version</code> アラート（70）を受信し、HTTP は送信されませんでした。これは検証先での実測であり、このアラートだけで原因や App Service 全体の対応可否は判断できません。</p>
+          <p class="muted">所有または許可を得た接続先で、下のコマンドを実行します。同じアラートを受けた場合は、JSON の <code>failure.message</code> が <code>remote error: tls: protocol version not supported</code> に、<code>http.requestState</code> が <code>not-sent</code> になります。<code>requestedGroup</code> は提示するよう指定したグループで、実際に選ばれたグループとは別です。</p>
+        </div>
+        <div data-lang="en">
+          <h4>Test other hybrid groups individually</h4>
+          <p>On <time datetime="2026-12-29">December 29, 2026</time>, we connected directly to a Linux App Service in Japan West (B1, minimum TLS 1.3) using Go 1.26.5. The <code>X25519MLKEM768</code> control negotiated TLS 1.3. When offered individually, <code>SecP256r1MLKEM768</code> and <code>SecP384r1MLKEM1024</code> each received a <code>protocol_version</code> alert (70) from the peer, and no HTTP request was sent. This is specific to the tested endpoint; the alert alone does not establish the cause or which groups App Service supports across the platform.</p>
+          <p class="muted">Run the example below against a target you own or are authorized to test. If it receives the same alert, the JSON shows <code>remote error: tls: protocol version not supported</code> in <code>failure.message</code> and <code>not-sent</code> in <code>http.requestState</code>. <code>requestedGroup</code> is the requested restriction, not the negotiated group.</p>
+        </div>
+        <pre id="go-hybrid-command"></pre>
+      </div>
       <p class="note" data-i18n="observationIncomplete"></p>
       <a href="guide.html" data-local-link data-i18n="guide"></a> ·
       <a href="faq.html#azure-results" data-local-link data-i18n="measuredResults"></a>
