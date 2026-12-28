@@ -67,13 +67,15 @@
       <ul><li data-i18n="checkTLS"></li><li data-i18n="checkHTTP"></li><li data-i18n="checkControls"></li></ul>
       <div id="go-hybrid-comparison">
         <div data-lang="ja" hidden>
-          <h4>別のハイブリッドグループを単独で試す</h4>
-          <p><time datetime="2026-12-29">2026年12月29日</time>、Go 1.26.5 で西日本の Linux App Service（B1、最小 TLS 1.3）に直接接続しました。対照の <code>X25519MLKEM768</code> は TLS 1.3 で成立しました。<code>SecP256r1MLKEM768</code> と <code>SecP384r1MLKEM1024</code> をそれぞれ単独で提示すると、どちらも相手から <code>protocol_version</code> アラート（70）を受信し、HTTP は送信されませんでした。これは検証先での実測であり、このアラートだけで原因や App Service 全体の対応可否は判断できません。</p>
+          <h4>Azure App Service のハイブリッド鍵交換グループ</h4>
+          <p>パブリック Azure の App Service フロントエンドへの TLS 1.3 接続で、<a href="https://learn.microsoft.com/ja-jp/azure/app-service/overview-tls#post-quantum-hybrid-key-exchange">Microsoft Learn の App Service TLS ドキュメント</a>がサポート対象として記載している耐量子ハイブリッド鍵交換グループは <code>X25519MLKEM768</code> のみです。Go CLI で指定できる <code>SecP256r1MLKEM768</code> と <code>SecP384r1MLKEM1024</code> は、App Service のサポート対象として記載されていません。</p>
+          <p>参考として、<time datetime="2026-12-29">2026年12月29日</time>に Go 1.26.5 で西日本の Linux App Service（B1、最小 TLS 1.3）に直接接続したところ、<code>X25519MLKEM768</code> で TLS 1.3 が成立しました。ほかの2グループをそれぞれ単独で提示すると、どちらも相手から <code>protocol_version</code> アラート（70）を受信し、HTTP は送信されませんでした。このアラートだけでは接続失敗の原因はわかりません。</p>
           <p class="muted">所有または許可を得た接続先で、下のコマンドを実行します。同じアラートを受けた場合は、JSON の <code>failure.message</code> が <code>remote error: tls: protocol version not supported</code> に、<code>http.requestState</code> が <code>not-sent</code> になります。<code>requestedGroup</code> は提示するよう指定したグループで、実際に選ばれたグループとは別です。</p>
         </div>
         <div data-lang="en">
-          <h4>Test other hybrid groups individually</h4>
-          <p>On <time datetime="2026-12-29">December 29, 2026</time>, we connected directly to a Linux App Service in Japan West (B1, minimum TLS 1.3) using Go 1.26.5. The <code>X25519MLKEM768</code> control negotiated TLS 1.3. When offered individually, <code>SecP256r1MLKEM768</code> and <code>SecP384r1MLKEM1024</code> each received a <code>protocol_version</code> alert (70) from the peer, and no HTTP request was sent. This is specific to the tested endpoint; the alert alone does not establish the cause or which groups App Service supports across the platform.</p>
+          <h4>Hybrid key exchange groups on Azure App Service</h4>
+          <p>For inbound TLS 1.3 to App Service front ends in public Azure, the <a href="https://learn.microsoft.com/en-us/azure/app-service/overview-tls#post-quantum-hybrid-key-exchange">Microsoft Learn documentation for App Service TLS</a> lists only <code>X25519MLKEM768</code> as a supported post-quantum hybrid key exchange group. The Go CLI can also offer <code>SecP256r1MLKEM768</code> and <code>SecP384r1MLKEM1024</code>, but neither is listed as supported on App Service.</p>
+          <p>In our <time datetime="2026-12-29">December 29, 2026</time> test, Go 1.26.5 connected directly to a Linux App Service in Japan West (B1, minimum TLS 1.3) and negotiated TLS 1.3 with <code>X25519MLKEM768</code>. When the client offered either of the other two groups alone, it received a <code>protocol_version</code> alert (70) from the peer and sent no HTTP request. The alert alone does not explain the failure.</p>
           <p class="muted">Run the example below against a target you own or are authorized to test. If it receives the same alert, the JSON shows <code>remote error: tls: protocol version not supported</code> in <code>failure.message</code> and <code>not-sent</code> in <code>http.requestState</code>. <code>requestedGroup</code> is the requested restriction, not the negotiated group.</p>
         </div>
         <pre id="go-hybrid-command"></pre>
