@@ -22,7 +22,7 @@
     "httpStatus": { "type": "integer", "minimum": 100, "maximum": 599 },
     "error": { "type": "string" },
     "time": { "type": "string", "format": "date-time", "pattern": "Z$" },
-    "scenarioId": { "enum": ["", "compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary"] },
+    "scenarioId": { "enum": ["", "compatible-client", "tls13-does-not-require-pqc", "client-requires-pqc", "worker-boundary", "minimum-tls-version"] },
     "tool": {
       "type": "object", "additionalProperties": false,
       "required": ["name", "version", "goVersion"],
