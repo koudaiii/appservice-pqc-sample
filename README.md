@@ -28,7 +28,9 @@ On December 25, 2026, we connected directly to a Linux App Service in Japan West
 | curl | `/api/inspect` returned HTTP 200 on a separate connection from OpenSSL |
 | Go CLI | Recorded TLS 1.3 with `X25519MLKEM768`, successful certificate verification, HTTP 200, and a valid inspector response on the same connection |
 
-These results apply to the observed connections to this front end. This run did not test TLS 1.2 rejection, classical-only TLS 1.3, or the separate worker hop. See the [measured results and reproduction steps](site/faq.html?lang=en#azure-results).
+These results apply to the observed connections to this front end. This run did not test TLS 1.2 rejection, classical-only TLS 1.3, or the separate worker hop.
+
+On December 28, 2026, we compared three groups on a direct connection to a Japan West Linux B1 app with OpenSSL 4.1.0, offering one group at a time. `X25519MLKEM768` negotiated TLS 1.3 and passed certificate verification in 3/3 attempts. `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` each received a `protocol_version` alert (70) in 3/3 attempts. This records what the tested endpoint negotiated, not which groups every App Service endpoint supports. See the [measured results and reproduction steps](https://koudaiii.com/appservice-pqc-sample/faq.html?lang=en#azure-results).
 
 ## Run locally
 

@@ -28,6 +28,8 @@ App Service はクライアント〜フロントエンド間で X25519MLKEM768 �
 | 範囲外 | サーバー側での非対応クライアントの拒否、フロントエンド〜ワーカー間、証明書署名の PQ 化 |
 | 検証 | ローカル適合、同一接続のアプリ・TLS 証拠、OpenSSL プローブ。2026年12月25日に西日本の Linux B1 で Go CLI が TLS 1.3・`X25519MLKEM768` と HTTP 200 を同一接続で記録 |
 
+2026年12月28日、西日本の Linux B1（最小 TLS 1.3）の既定ホスト名に OpenSSL 4.1.0 で直接接続し、1接続につき1グループを提示した。`X25519MLKEM768` は3回とも TLS 1.3 と証明書検証が成功した。`SecP256r1MLKEM768` と `SecP384r1MLKEM1024` は各3回で接続が成立せず、相手の `protocol_version` アラート（70）を受信した。対照の TLS 1.3 は成立しており、このアラートだけでは失敗原因やプラットフォーム全体の対応可否はわからない。
+
 前提となる一次情報: App Service チームブログ (2026-11-09)、Microsoft Learn「What is TLS/SSL in Azure App Service?」。
 
 - [App Service team: Ignite 2026 Standup Recap (2026-12-10)](https://azure.github.io/AppService/2026/12/10/app-service-ignite-2026-standup-recap.html)

@@ -28,7 +28,9 @@
 | curl | OpenSSL とは別の接続で `/api/inspect` が HTTP 200 を返した |
 | Go CLI | TLS 1.3・`X25519MLKEM768`、証明書検証の成功、HTTP 200 と観測用アプリの応答を同じ接続で確認 |
 
-結果は今回のフロントエンドへの接続に限ります。TLS 1.2 の拒否、古典鍵交換のみの TLS 1.3、ワーカーへの別接続はこの回の実測に含みません。[実測結果と再現手順](site/faq.html?lang=ja#azure-results)を参照してください。
+結果は今回のフロントエンドへの接続に限ります。TLS 1.2 の拒否、古典鍵交換のみの TLS 1.3、ワーカーへの別接続はこの回の実測に含みません。
+
+2026年12月28日、西日本の Linux B1 アプリに直接接続し、OpenSSL 4.1.0 でグループを1つずつ提示しました。`X25519MLKEM768` は3回とも TLS 1.3 で成立し、証明書検証にも成功しました。`SecP256r1MLKEM768` と `SecP384r1MLKEM1024` はそれぞれ3回とも `protocol_version` アラート（70）を受信しました。これは検証先での観測結果であり、App Service 全体の対応可否を示すものではありません。[実測結果と再現手順](https://koudaiii.com/appservice-pqc-sample/faq.html?lang=ja#azure-results)を参照してください。
 
 ## ローカルで試す
 
