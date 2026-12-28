@@ -79,15 +79,20 @@ for (const lang of ["ja", "en"]) {
       : "Record the same connection (optional: Go CLI)" })).toBeVisible();
   });
 
-  test(`Go group comparison shows the measured alert and runnable probes (${lang})`, async ({ page }) => {
+  test(`Go group comparison cites official support alongside runnable probes (${lang})`, async ({ page }) => {
     await open(page, lang);
     await page.locator("#connection-method").selectOption("tls12");
     await page.locator("#minimum").selectOption("1.2");
     const comparison = page.locator("#go-hybrid-comparison");
     await expect(comparison.getByRole("heading", { name: lang === "ja"
-      ? "別のハイブリッドグループを単独で試す" : "Test other hybrid groups individually" })).toBeVisible();
-    const observation = comparison.locator("[data-lang]:visible");
-    await expect(observation).toContainText(/SecP256r1MLKEM768.*SecP384r1MLKEM1024.*protocol_version.*70/);
+      ? "Azure App Service のハイブリッド鍵交換グループ" : "Hybrid key exchange groups on Azure App Service" })).toBeVisible();
+    const copy = comparison.locator("[data-lang]:visible");
+    const source = copy.getByRole("link", { name: /Microsoft Learn/ });
+    await expect(source).toBeVisible();
+    await expect(source).toHaveAttribute("href",
+      `https://learn.microsoft.com/${lang === "ja" ? "ja-jp" : "en-us"}/azure/app-service/overview-tls#post-quantum-hybrid-key-exchange`);
+    await expect(copy).toContainText(lang === "ja" ? /X25519MLKEM768 のみ/ : /lists only X25519MLKEM768/);
+    await expect(copy).toContainText(/protocol_version.*70/);
     const command = comparison.locator("pre");
     await expect(command).toContainText("https://demo.example/api/inspect?scenario=compatible-client");
     await expect(command).toContainText("for group in SecP256r1MLKEM768 SecP384r1MLKEM1024");
